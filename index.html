@@ -344,7 +344,7 @@
     }
 
     #lab span {
-      background: rgba(255, 245, 238, .82);
+      background: rgba(255, 245, 238, .84);
       padding: .12em .45em;
       border-radius: .35em;
       max-width: 100%;
@@ -1030,6 +1030,7 @@
       border-radius: .6rem;
       background: radial-gradient(circle at 35% 30%, #f5e6d8, #c48b78 58%, #6d3b32);
       background-size: cover;
+      background-position: center;
     }
 
     .ab p, pre {
@@ -1076,6 +1077,16 @@
       align-items: center;
     }
 
+    .sc.danger {
+      border-color: rgba(255, 95, 87, .35);
+      color: #ff8a84;
+    }
+
+    .sc.danger:hover {
+      background: rgba(255, 95, 87, .14);
+      color: #ffb0ac;
+    }
+
     .lib {
       padding: 1.2rem;
       gap: 1rem;
@@ -1102,6 +1113,14 @@
       border-color: var(--pk);
     }
 
+    .lc-check {
+      width: 1.25rem;
+      height: 1.25rem;
+      accent-color: var(--pk);
+      cursor: pointer;
+      flex: none;
+    }
+
     .lc-del {
       margin-left: auto;
       width: 2.1rem;
@@ -1120,6 +1139,27 @@
       color: #ff5f57;
       border-color: rgba(255, 95, 87, .45);
       background: rgba(255, 95, 87, .12);
+    }
+
+    .cover-picker-box {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: .65rem;
+      border-radius: .75rem;
+      background: #121318;
+      border: 1px solid var(--bd);
+    }
+
+    .cover-preview {
+      width: 3.8rem;
+      height: 3.8rem;
+      border-radius: .55rem;
+      background: radial-gradient(circle at 35% 30%, #f5e6d8, #c48b78 58%, #6d3b32);
+      background-size: cover;
+      background-position: center;
+      border: 1px solid var(--bd);
+      flex: none;
     }
 
     .mo {
@@ -1376,6 +1416,10 @@
           <input type="file" id="fi" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg,.opus,.wma,.aiff,.mp4" multiple hidden>
           <button class="pb" id="up" type="button"><i data-i="upload"></i><span>Загрузить MP3</span></button>
           <button class="sc" id="fl" type="button"><i data-i="heart"></i><span>Избранные</span></button>
+          <button class="sc" id="selModeBtn" type="button"><span>Выбрать</span></button>
+          <button class="sc danger" id="selAllBtn" type="button" style="display:none"><span>Все</span></button>
+          <button class="pb" id="delSelectedBtn" type="button" style="display:none"><i data-i="trash"></i><span id="delSelectedLabel">Удалить (0)</span></button>
+          <button class="sc danger" id="delAllTracksBtn" type="button"><i data-i="trash"></i><span>Удалить все</span></button>
         </div>
       </div>
       <div class="lg" id="lg"></div>
@@ -1428,7 +1472,7 @@
 
     const COL = ['#f59e0b', '#ef4444', '#38bdf8', '#c084fc', '#22c55e', '#fb7185'];
     const KEYS = [['8A', 'A Minor'], ['9A', 'E Minor'], ['10A', 'B Minor'], ['11A', 'F# Minor'], ['12A', 'Db Minor'], ['1A', 'Ab Minor'], ['2A', 'Eb Minor'], ['3A', 'Bb Minor'], ['4A', 'F Minor'], ['5A', 'C Minor'], ['6A', 'G Minor'], ['7A', 'D Minor']];
-    const mk = (id, o) => Object.assign({ id, featuring: '', tags: [], keywords: [], rating: 0, liked: false, bpm: 122, baseBpm: 122, keyIndex: 0, markers: [], notes: [], audioNotes: [], lyrics: '', lyricsUrl: '', credits: '', country: '—', style: '', genre: '', trackCount: '1 track', physicalFormat: 'Digital' }, o);
+    const mk = (id, o) => Object.assign({ id, featuring: '', coverUrl: '', tags: [], keywords: [], rating: 0, liked: false, bpm: 122, baseBpm: 122, keyIndex: 0, markers: [], notes: [], audioNotes: [], lyrics: '', lyricsUrl: '', credits: '', country: '—', style: '', genre: '', trackCount: '1 track', physicalFormat: 'Digital' }, o);
 
     const DEF = () => [
       mk('track-1', {
@@ -1490,9 +1534,16 @@
     let tracks = JSON.parse(localStorage.vds_t || 'null') || DEF();
     let pls = JSON.parse(localStorage.vds_p || 'null') || [{ id: 'p1', name: 'Deep House Set', ids: ['track-1'] }];
     let cfg = Object.assign({ fs: 14, vs: 300, bs: 40, skip: 15 }, JSON.parse(localStorage.vds_c || '{}'));
-    let cur = 0, playing = false, holding = false, shuf = false, rep = false, loop = false, lb = 4, ls = 0, zoom = 1, rpm = 33, sub = 'markers', nt = 'about', onlyLiked = false, buf = null, rbuf = null, peaks = [], blobUrl = null;
+    let cur = 0, playing = false, holding = false, shuf = false, rep = false, loop = false, lb = 4, ls = 0, zoom = 1, rpm = 33, sub = 'markers', nt = 'about', onlyLiked = false, selectMode = false, selectedIds = new Set(), buf = null, rbuf = null, peaks = [], blobUrl = null;
     const T = () => tracks[cur] || tracks[0];
-    const save = () => { localStorage.vds_t = JSON.stringify(tracks); localStorage.vds_p = JSON.stringify(pls); };
+    const save = () => {
+      try {
+        localStorage.vds_t = JSON.stringify(tracks);
+        localStorage.vds_p = JSON.stringify(pls);
+      } catch {
+        toast('Недостаточно места в хранилище для сохранения');
+      }
+    };
 
     function updateTitleMarquee() {
       const box = $('titleBox');
@@ -1551,8 +1602,37 @@
       t.objectStore('f').delete(id);
       t.oncomplete = t.onerror = () => r();
     });
+    const clearAllB = () => new Promise(r => {
+      if (!db) return r();
+      const t = db.transaction('f', 'readwrite');
+      t.objectStore('f').clear();
+      t.oncomplete = t.onerror = () => r();
+    });
 
-    // Demo audio
+    function compressCoverFile(file) {
+      return new Promise((resolve) => {
+        const u = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const s = 320;
+            const c = document.createElement('canvas');
+            c.width = s; c.height = s;
+            const ctx = c.getContext('2d');
+            const m = Math.min(img.width, img.height);
+            ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
+            URL.revokeObjectURL(u);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          } catch {
+            URL.revokeObjectURL(u);
+            resolve('');
+          }
+        };
+        img.onerror = () => { URL.revokeObjectURL(u); resolve(''); };
+        img.src = u;
+      });
+    }
+
     function demo(bpm, dur = 32) {
       const sr = 22050, n = sr * dur, b = 60 / bpm;
       const ch = [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 349.2], [164.8, 196, 246.9, 293.7]];
@@ -1572,7 +1652,6 @@
       return new Blob([d.buffer], { type: 'audio/wav' });
     }
 
-    // Web Audio
     const au = new Audio();
     let ctx, src, lo, mi, hi, spl, aL, aR, eqv = { low: 0, mid: 0, high: 0 };
     function wa() {
@@ -1615,7 +1694,6 @@
       s.start(0, Math.max(0, Math.min(b.duration - .15, back ? buf.duration - pos : pos)), .1);
     }
 
-    // Винил
     const vin = $('vin'), arm = $('arm');
     let ang = 0, hold = false, wasP = false, la = 0, lt = 0;
     const pa = (x, y) => { const r = vin.getBoundingClientRect(); return Math.atan2(y - r.top - r.height / 2, x - r.left - r.width / 2); };
@@ -1649,7 +1727,6 @@
     vin.addEventListener('pointerup', rel); vin.addEventListener('pointercancel', rel);
     $('rpm').onclick = () => { rpm = rpm == 33 ? 45 : 33; $('bdg').textContent = rpm == 45 ? '45 RPM' : '33 1/3 RPM'; rate(); };
 
-    // VU + анимация
     const VN = 14;
     ['vl', 'vr'].forEach(id => { for (let i = 0; i < VN; i++) $(id).insertAdjacentHTML('beforeend', `<s class="${i > 10 ? 'r' : i > 7 ? 'y' : 'g'}"></s>`); });
     const fL = new Uint8Array(128), fR = new Uint8Array(128);
@@ -1670,7 +1747,6 @@
       requestAnimationFrame(loopF);
     }
 
-    // Вейвформа
     const cv = $('cv');
     function mkPeaks(b) {
       const n = 190, d = b.getChannelData(0), st = Math.max(1, Math.floor(d.length / n)), p = [];
@@ -1708,7 +1784,6 @@
     $('zi').onclick = () => { zoom = Math.min(2.5, zoom + .3); draw(); };
     $('zo').onclick = () => { zoom = Math.max(1, zoom - .3); draw(); };
 
-    // Плеер
     function setPlay(p) { playing = p; $('pp').innerHTML = ic(p ? 'pause' : 'play'); }
     const toggle = () => { wa(); if (au.paused) au.play().then(() => setPlay(true)).catch(() => {}); else { au.pause(); setPlay(false); } };
     const pauseP = () => { au.pause(); setPlay(false); }, stopP = () => { au.pause(); au.currentTime = 0; setPlay(false); draw(); };
@@ -1756,7 +1831,6 @@
     au.onloadedmetadata = () => { tl(); pins(); draw(); };
     au.onended = () => { if (rep) { jump(0); au.play(); } else $('bnx').click(); };
 
-    // Кнопки действий
     function like() { const t = T(); if (!t) return; t.liked = !t.liked; save(); likeUI(); toast(t.liked ? 'В избранном' : 'Убрано из избранного'); }
     function likeUI() {
       const t = T(); const l = !!(t && t.liked);
@@ -1808,14 +1882,53 @@
       try { await navigator.clipboard.writeText(x); toast('Скопировано'); } catch { toast(x); }
     };
 
+    // Редактирование трека + загрузка обложки
     function editT() {
       const t = T(); if (!t) return;
+      let draftCover = t.coverUrl || '';
       const f = (i, k, p) => `<input class="mi" id="e${i}" value="${esc(t[k] || '')}" placeholder="${p}">`;
-      modal(mh('Редактировать трек') + f(1, 'title', 'Название') + f(2, 'artist', 'Исполнитель') + f(3, 'featuring', 'Featuring') + f(4, 'album', 'Альбом') + f(5, 'label', 'Лейбл') + f(6, 'catalog', 'Каталожный №') + f(7, 'released', 'Дата (ГГГГ-ММ-ДД)') + f(8, 'country', 'Страна') + '<button class="pb" id="es" type="button">Сохранить</button>');
+      modal(
+        mh('Редактировать трек') +
+        `<div class="cover-picker-box">
+          <div class="cover-preview" id="covPrev" style="${draftCover ? `background-image:url('${esc(draftCover)}')` : ''}"></div>
+          <div style="display:flex;flex-direction:column;gap:.4rem;flex:1;min-width:0">
+            <input type="file" id="covFile" accept="image/*" hidden>
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+              <button class="sc" id="covPickBtn" type="button"><i data-i="upload"></i><span>Обложка</span></button>
+              <button class="sc" id="covClearBtn" type="button"><span>Сброс</span></button>
+            </div>
+            <small style="color:var(--s)">JPG, PNG или WEBP</small>
+          </div>
+        </div>` +
+        f(1, 'title', 'Название') +
+        f(2, 'artist', 'Исполнитель') +
+        f(3, 'featuring', 'Featuring') +
+        f(4, 'album', 'Альбом') +
+        f(5, 'label', 'Лейбл') +
+        f(6, 'catalog', 'Каталожный №') +
+        f(7, 'released', 'Дата (ГГГГ-ММ-ДД)') +
+        f(8, 'country', 'Страна') +
+        '<button class="pb" id="es" type="button">Сохранить</button>'
+      );
+
+      $('covPickBtn').onclick = () => $('covFile').click();
+      $('covFile').onchange = async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        draftCover = await compressCoverFile(file);
+        $('covPrev').style.backgroundImage = draftCover ? `url("${draftCover}")` : '';
+        e.target.value = '';
+      };
+      $('covClearBtn').onclick = () => {
+        draftCover = '';
+        $('covPrev').style.backgroundImage = '';
+      };
+
       $('es').onclick = () => {
         [['title', 1], ['artist', 2], ['featuring', 3], ['album', 4], ['label', 5], ['catalog', 6], ['released', 7], ['country', 8]].forEach(([k, i]) => {
           const v = $('e' + i).value.trim(); t[k] = v || (k == 'featuring' ? '' : t[k]);
         });
+        t.coverUrl = draftCover;
         t.year = (t.released || '').slice(0, 4) || t.year;
         save(); render(); closeM(); toast('Сохранено');
       };
@@ -1897,7 +2010,7 @@
       const t = T(), B = $('ic');
       if (!t) { B.innerHTML = '<div style="color:var(--s)">Нет трека</div>'; return; }
       if (nt == 'about') {
-        B.innerHTML = `<div class="ab"><div class="art" style="${t.coverUrl ? `background-image:url('${t.coverUrl}')` : ''}"></div><div><b>${esc(t.title)}</b><div style="color:var(--s);margin:.3rem 0">${esc(t.artist)}${t.featuring ? ' feat. ' + esc(t.featuring) : ''}<br>${esc(t.album)} • ${esc(t.label)} • ${esc(t.year)}</div><p>${esc(t.about || 'Нажмите «Из сети», чтобы подтянуть информацию.')}</p></div></div>`;
+        B.innerHTML = `<div class="ab"><div class="art" style="${t.coverUrl ? `background-image:url('${esc(t.coverUrl)}')` : ''}"></div><div><b>${esc(t.title)}</b><div style="color:var(--s);margin:.3rem 0">${esc(t.artist)}${t.featuring ? ' feat. ' + esc(t.featuring) : ''}<br>${esc(t.album)} • ${esc(t.label)} • ${esc(t.year)}</div><p>${esc(t.about || 'Нажмите «Из сети», чтобы подтянуть информацию.')}</p></div></div>`;
       } else if (nt == 'credits') {
         B.innerHTML = `<pre>${esc(t.credits || 'Нет данных')}</pre>`;
       } else {
@@ -1978,6 +2091,7 @@
         $('sf').textContent = 'EMPTY'; $('sq').textContent = '—'; $('sb').textContent = '';
         $('ti').textContent = 'Нет треков'; $('ar').textContent = 'Загрузите аудио в Library'; $('ft').textContent = '';
         $('alb').textContent = ''; $('rl').textContent = ''; $('la').textContent = ''; $('lt').textContent = '';
+        $('lab').style.backgroundImage = '';
         $('gn').innerHTML = ''; $('stars').innerHTML = ''; $('kws').innerHTML = '';
         keyUI(); likeUI(); side(); info(); more(); pins(); draw();
         requestAnimationFrame(updateTitleMarquee);
@@ -1987,7 +2101,7 @@
       $('ti').textContent = t.title; $('ar').textContent = t.artist; $('ft').textContent = t.featuring ? 'featuring ' + t.featuring : '';
       $('alb').textContent = t.album; $('rl').textContent = [t.label, t.year, t.catalog, t.trackCount].filter(Boolean).join(' • ');
       $('la').textContent = t.artist; $('lt').textContent = t.title;
-      $('lab').style.backgroundImage = t.coverUrl ? `url("${t.coverUrl}")` : '';
+      $('lab').style.backgroundImage = t.coverUrl ? `url("${esc(t.coverUrl)}")` : '';
       $('gn').innerHTML = t.tags.map(g => `<span class="chip">${esc(g)}</span>`).join('');
       $('gn').querySelectorAll('.chip').forEach(c => c.onclick = () => { si.value = c.textContent; search(c.textContent); });
       $('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button class="st ${n <= t.rating ? 'on' : ''}" type="button" data-n="${n}">★</button>`).join('');
@@ -2029,28 +2143,100 @@
       if (auto) { wa(); au.play().then(() => setPlay(true)).catch(() => setPlay(false)); } else setPlay(false);
     }
 
-    async function deleteTrackAt(idx) {
-      const target = tracks[idx];
-      if (!target) return;
-      const wasCurrent = idx === cur;
-      const wasPlaying = wasCurrent && playing;
+    async function removeTracksByIds(idsToRemove) {
+      if (!idsToRemove.length) return;
+      const setRem = new Set(idsToRemove);
+      const curObj = tracks[cur];
+      const curRemoved = curObj && setRem.has(curObj.id);
+      const wasPlaying = curRemoved && playing;
 
-      tracks.splice(idx, 1);
-      pls.forEach(p => { p.ids = p.ids.filter(id => id !== target.id); });
-      await delB(target.id);
+      tracks = tracks.filter(t => !setRem.has(t.id));
+      pls.forEach(p => { p.ids = p.ids.filter(id => !setRem.has(id)); });
+      for (const id of setRem) {
+        selectedIds.delete(id);
+        await delB(id);
+      }
       save();
 
       if (!tracks.length) {
+        selectMode = false;
         await load(0, false);
-      } else if (idx < cur) {
-        cur -= 1;
+      } else if (curRemoved) {
+        await load(Math.min(cur, tracks.length - 1), wasPlaying);
+      } else if (curObj) {
+        cur = Math.max(0, tracks.findIndex(t => t.id === curObj.id));
         render();
-      } else if (wasCurrent) {
-        await load(Math.min(idx, tracks.length - 1), wasPlaying);
       }
       lib();
-      toast('Трек удалён');
     }
+
+    function updateSelectToolbar() {
+      $('selModeBtn').querySelector('span').textContent = selectMode ? 'Отмена' : 'Выбрать';
+      $('selAllBtn').style.display = selectMode ? 'inline-flex' : 'none';
+      $('delSelectedBtn').style.display = selectMode ? 'inline-flex' : 'none';
+      $('delSelectedLabel').textContent = `Удалить (${selectedIds.size})`;
+    }
+
+    $('selModeBtn').onclick = () => {
+      selectMode = !selectMode;
+      if (!selectMode) selectedIds.clear();
+      updateSelectToolbar();
+      lib();
+    };
+
+    $('selAllBtn').onclick = () => {
+      const visible = tracks.filter(t => !onlyLiked || t.liked);
+      const allChecked = visible.length > 0 && visible.every(t => selectedIds.has(t.id));
+      if (allChecked) visible.forEach(t => selectedIds.delete(t.id));
+      else visible.forEach(t => selectedIds.add(t.id));
+      updateSelectToolbar();
+      lib();
+    };
+
+    $('delSelectedBtn').onclick = () => {
+      if (!selectedIds.size) { toast('Выберите треки галочками'); return; }
+      const count = selectedIds.size;
+      modal(
+        mh('Удалить выбранные треки?') +
+        `<p style="margin:0;color:var(--s);font-size:13px">Будет удалено треков: <b>${count}</b>. Действие нельзя отменить.</p>` +
+        `<div style="display:flex;gap:.5rem;justify-content:flex-end">
+          <button class="sc" type="button" onclick="closeM()">Отмена</button>
+          <button class="pb" id="confirmDelSelBtn" type="button">Удалить (${count})</button>
+        </div>`
+      );
+      $('confirmDelSelBtn').onclick = async () => {
+        const ids = [...selectedIds];
+        closeM();
+        await removeTracksByIds(ids);
+        toast(`Удалено треков: ${ids.length}`);
+      };
+    };
+
+    $('delAllTracksBtn').onclick = () => {
+      if (!tracks.length) { toast('Медиатека уже пуста'); return; }
+      const count = tracks.length;
+      modal(
+        mh('Удалить все треки?') +
+        `<p style="margin:0;color:var(--s);font-size:13px">Вся медиатека (<b>${count}</b> треков и сохранённые аудиофайлы) будет удалена.</p>` +
+        `<div style="display:flex;gap:.5rem;justify-content:flex-end">
+          <button class="sc" type="button" onclick="closeM()">Отмена</button>
+          <button class="pb" id="confirmDelAllBtn" type="button">Удалить все</button>
+        </div>`
+      );
+      $('confirmDelAllBtn').onclick = async () => {
+        closeM();
+        tracks = [];
+        selectedIds.clear();
+        selectMode = false;
+        pls.forEach(p => { p.ids = []; });
+        await clearAllB();
+        save();
+        updateSelectToolbar();
+        await load(0, false);
+        lib();
+        toast('Все треки удалены');
+      };
+    };
 
     const isMediaFile = f => {
       const mt = (f.type || '').toLowerCase();
@@ -2058,25 +2244,48 @@
     };
 
     function lib() {
+      updateSelectToolbar();
       $('lg').innerHTML = tracks.map((t, i) => ({ t, i })).filter(x => !onlyLiked || x.t.liked).map(({ t, i }) => `
-        <div class="lc ${i == cur ? 'on' : ''}" data-i="${i}">
-          <div class="art" style="width:3.6rem"></div>
+        <div class="lc ${i == cur ? 'on' : ''}" data-i="${i}" data-id="${esc(t.id)}">
+          ${selectMode ? `<input class="lc-check" type="checkbox" data-chk="${esc(t.id)}" ${selectedIds.has(t.id) ? 'checked' : ''}>` : ''}
+          <div class="art" style="width:3.6rem;${t.coverUrl ? `background-image:url('${esc(t.coverUrl)}')` : ''}"></div>
           <div style="min-width:0;flex:1">
             <b>${esc(t.title)}</b>
             <div style="color:var(--s)">${esc(t.artist)} • ${esc(t.label)}</div>
             <div style="color:var(--am)">${'★'.repeat(t.rating)} ${t.bpm} BPM • ${KEYS[t.keyIndex || 0][0]}</div>
           </div>
-          <button class="lc-del" type="button" data-del="${i}" title="Удалить трек">${ic('trash')}</button>
+          ${!selectMode ? `<button class="lc-del" type="button" data-del="${esc(t.id)}" title="Удалить трек">${ic('trash')}</button>` : ''}
         </div>`).join('');
+
+      $('lg').querySelectorAll('.lc-check').forEach(chk => {
+        chk.onclick = e => e.stopPropagation();
+        chk.onchange = () => {
+          const id = chk.dataset.chk;
+          if (chk.checked) selectedIds.add(id); else selectedIds.delete(id);
+          updateSelectToolbar();
+        };
+      });
 
       $('lg').querySelectorAll('.lc-del').forEach(btn => {
         btn.onclick = async e => {
           e.stopPropagation();
-          await deleteTrackAt(+btn.dataset.del);
+          await removeTracksByIds([btn.dataset.del]);
+          toast('Трек удалён');
         };
       });
+
       $('lg').querySelectorAll('.lc').forEach(c => {
-        c.onclick = () => { load(+c.dataset.i, 1); view('player'); };
+        c.onclick = () => {
+          if (selectMode) {
+            const id = c.dataset.id;
+            if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+            updateSelectToolbar();
+            lib();
+            return;
+          }
+          load(+c.dataset.i, 1);
+          view('player');
+        };
       });
     }
 
