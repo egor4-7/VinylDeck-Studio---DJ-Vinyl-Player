@@ -246,11 +246,53 @@
       display: grid;
       place-items: center;
       cursor: pointer;
+      font-weight: 700;
     }
 
     .ib:hover {
       color: #fff;
       border-color: rgba(255, 255, 255, .24);
+    }
+
+    .offline-pill {
+      height: 2.4rem;
+      padding: 0 .7rem;
+      border-radius: .6rem;
+      border: 1px solid var(--bd);
+      background: #1c1e24;
+      color: var(--s);
+      font-size: .8rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .offline-pill:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .24);
+    }
+
+    .offline-pill i {
+      width: .45rem;
+      height: .45rem;
+      border-radius: 50%;
+      background: #f59e0b;
+      display: block;
+    }
+
+    .offline-pill.cached i,
+    .offline-pill.strict i {
+      background: #22c55e;
+      box-shadow: 0 0 6px #22c55e;
+    }
+
+    .offline-pill.strict {
+      border-color: rgba(34, 197, 94, .55);
+      background: rgba(34, 197, 94, .14);
+      color: #bbf7d0;
     }
 
     .view {
@@ -1197,6 +1239,21 @@
       margin: 0;
     }
 
+    .mc p, .mc li {
+      margin: 0;
+      font-size: .9rem;
+      line-height: 1.45;
+      color: #d6d9e2;
+    }
+
+    .mc ul {
+      margin: 0;
+      padding-left: 1.2rem;
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+    }
+
     .mi {
       width: 100%;
       padding: .55rem .7rem;
@@ -1266,13 +1323,15 @@
           <button class="tab" data-v="notes" type="button"><i data-i="note"></i>Notes</button>
         </nav>
       </div>
-      <div style="display:flex;gap:.5rem;align-items:center;flex:1;justify-content:flex-end">
+      <div style="display:flex;gap:.5rem;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap">
         <div class="sr" id="sw">
           <i data-i="search"></i>
           <input id="si" placeholder="Search music, artists, markers..." autocomplete="off">
           <button id="sx" type="button" title="Очистить поиск"><i data-i="x"></i></button>
           <div id="dd"></div>
         </div>
+        <button type="button" class="offline-pill" id="boffline" title="Режим работы из кэша"><i></i><span id="bofflineText">Офлайн</span></button>
+        <button class="ib" id="binfo" type="button" title="Когда нужен интернет и как работает кэш">i</button>
         <button class="ib" id="bq" type="button" title="Очередь"><i data-i="list"></i></button>
         <button class="ib" id="bs" type="button" title="Настройки"><i data-i="gear"></i></button>
       </div>
@@ -1547,6 +1606,67 @@
       }
     };
 
+    function modal(h) { $('mc').innerHTML = h; hyd($('mc')); $('mo').classList.add('on'); }
+    const closeM = () => $('mo').classList.remove('on');
+    $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
+    const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
+
+    // Офлайн-режим (кэш) и справка «i»
+    let strictOffline = localStorage.vds_strict_offline === '1';
+    let swActive = false;
+
+    async function refreshOfflineUI() {
+      let cacheCount = 0;
+      if ('caches' in window) {
+        try { cacheCount = (await caches.keys()).length; } catch {}
+      }
+      const btn = $('boffline');
+      btn.classList.toggle('cached', swActive || cacheCount > 0);
+      btn.classList.toggle('strict', strictOffline);
+      $('bofflineText').textContent = strictOffline ? 'Офлайн: кэш' : 'Офлайн';
+      return { cacheCount };
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => { swActive = Boolean(reg); refreshOfflineUI(); })
+          .catch(() => refreshOfflineUI());
+      });
+    }
+
+    $('boffline').onclick = async () => {
+      strictOffline = !strictOffline;
+      localStorage.vds_strict_offline = strictOffline ? '1' : '0';
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'SET_STRICT_OFFLINE', enabled: strictOffline });
+      }
+      await refreshOfflineUI();
+      toast(strictOffline ? 'Включён режим работы из кэша' : 'Обычный режим кэша и сети');
+    };
+
+    $('binfo').onclick = async () => {
+      const { cacheCount } = await refreshOfflineUI();
+      modal(
+        mh('Офлайн-режим и кэш') +
+        `<p>Аудиофайлы хранятся в <b>IndexedDB</b>, а оболочка приложения — в кэше <b>Service Worker (sw.js)</b>. Режим «Для чтения» браузера для плеера не используется, так как он предназначен только для текстовых статей.</p>` +
+        `<p><b>В каких случаях требуется интернет:</b></p>` +
+        `<ul>` +
+        `<li>Первое открытие страницы или загрузка нового обновления кода после смены версии кэша в <code>sw.js</code>.</li>` +
+        `<li>Нажатие кнопки <b>«Из сети»</b> (запросы к MusicBrainz и Wikipedia) или переход по внешним ссылкам.</li>` +
+        `<li>Открытие в режиме «Частный доступ / Инкогнито» или если браузер/iOS очистил кэш.</li>` +
+        `</ul>` +
+        `<p><b>Как сделать, чтобы работало без интернета с последнего кэша:</b></p>` +
+        `<ul>` +
+        `<li>Откройте страницу с интернетом и дождитесь регистрации <code>sw.js</code>, чтобы закэшировалась последняя версия.</li>` +
+        `<li>Загрузите нужные аудиофайлы через вкладку <b>Library → Загрузить MP3</b> (они сохраняются в IndexedDB).</li>` +
+        `<li>Нажмите <b>«Офлайн»</b> в шапке для работы строго из кэша и добавьте сайт «На экран „Домой“».</li>` +
+        `</ul>` +
+        `<small style="color:var(--s)">SW: ${swActive ? 'активен' : 'не активен'} • Кэшей: ${cacheCount} • Строгий кэш: ${strictOffline ? 'да' : 'нет'}</small>` +
+        `<button class="pb" type="button" onclick="closeM()">Понятно</button>`
+      );
+    };
+
     function updateTitleMarquee() {
       const box = $('titleBox');
       const h1 = $('ti');
@@ -1577,7 +1697,6 @@
       requestAnimationFrame(updateTitleMarquee);
     }
 
-    // IndexedDB
     let db;
     const odb = () => new Promise(r => {
       const q = indexedDB.open('vdsAudio', 1);
@@ -1654,7 +1773,6 @@
       return new Blob([d.buffer], { type: 'audio/wav' });
     }
 
-    // Аудио + отложенное подключение Web Audio (чтобы <audio> свободно играл в фоне на iOS/Safari)
     const au = new Audio();
     au.setAttribute('playsinline', '');
     au.preload = 'auto';
@@ -1724,24 +1842,13 @@
       s.start(0, Math.max(0, Math.min(b.duration - .15, back ? buf.duration - pos : pos)), .1);
     }
 
-    // Media Session API: управление с экрана блокировки и в фоновом режиме
     function syncMediaSessionMetadata() {
       if (!('mediaSession' in navigator)) return;
       const t = T();
-      if (!t) {
-        navigator.mediaSession.metadata = null;
-        return;
-      }
+      if (!t) { navigator.mediaSession.metadata = null; return; }
       const artistText = t.featuring ? `${t.artist} feat. ${t.featuring}` : (t.artist || 'Unknown Artist');
       const artwork = t.coverUrl ? [{ src: t.coverUrl, sizes: '320x320', type: 'image/jpeg' }] : [];
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: t.title || 'Untitled Track',
-          artist: artistText,
-          album: t.album || '',
-          artwork
-        });
-      } catch {}
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title || 'Untitled Track', artist: artistText, album: t.album || '', artwork }); } catch {}
     }
 
     function syncMediaSessionState() {
@@ -1749,43 +1856,19 @@
       navigator.mediaSession.playbackState = !au.paused ? 'playing' : 'paused';
       if (typeof navigator.mediaSession.setPositionState === 'function' && isFinite(au.duration) && au.duration > 0) {
         try {
-          navigator.mediaSession.setPositionState({
-            duration: au.duration,
-            playbackRate: au.playbackRate || 1,
-            position: Math.min(au.duration, Math.max(0, au.currentTime || 0))
-          });
+          navigator.mediaSession.setPositionState({ duration: au.duration, playbackRate: au.playbackRate || 1, position: Math.min(au.duration, Math.max(0, au.currentTime || 0)) });
         } catch {}
       }
     }
 
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.setActionHandler('play', () => {
-        if (isEqActive()) wa();
-        au.play().then(() => { setPlay(true); syncMediaSessionState(); }).catch(() => {});
-      });
-      navigator.mediaSession.setActionHandler('pause', () => {
-        au.pause();
-        setPlay(false);
-        syncMediaSessionState();
-      });
+      navigator.mediaSession.setActionHandler('play', () => { if (isEqActive()) wa(); au.play().then(() => { setPlay(true); syncMediaSessionState(); }).catch(() => {}); });
+      navigator.mediaSession.setActionHandler('pause', () => { au.pause(); setPlay(false); syncMediaSessionState(); });
       navigator.mediaSession.setActionHandler('previoustrack', () => $('bpr').click());
       navigator.mediaSession.setActionHandler('nexttrack', () => $('bnx').click());
-      navigator.mediaSession.setActionHandler('seekbackward', (d) => {
-        jump(au.currentTime - ((d && d.seekOffset) || cfg.skip));
-        syncMediaSessionState();
-      });
-      navigator.mediaSession.setActionHandler('seekforward', (d) => {
-        jump(au.currentTime + ((d && d.seekOffset) || cfg.skip));
-        syncMediaSessionState();
-      });
-      try {
-        navigator.mediaSession.setActionHandler('seekto', (d) => {
-          if (d && typeof d.seekTime === 'number') {
-            jump(d.seekTime);
-            syncMediaSessionState();
-          }
-        });
-      } catch {}
+      navigator.mediaSession.setActionHandler('seekbackward', (d) => { jump(au.currentTime - ((d && d.seekOffset) || cfg.skip)); syncMediaSessionState(); });
+      navigator.mediaSession.setActionHandler('seekforward', (d) => { jump(au.currentTime + ((d && d.seekOffset) || cfg.skip)); syncMediaSessionState(); });
+      try { navigator.mediaSession.setActionHandler('seekto', (d) => { if (d && typeof d.seekTime === 'number') { jump(d.seekTime); syncMediaSessionState(); } }); } catch {}
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -1796,7 +1879,6 @@
       }
     });
 
-    // Винил
     const vin = $('vin'), arm = $('arm');
     let ang = 0, hold = false, wasP = false, la = 0, lt = 0;
     const pa = (x, y) => { const r = vin.getBoundingClientRect(); return Math.atan2(y - r.top - r.height / 2, x - r.left - r.width / 2); };
@@ -1830,7 +1912,6 @@
     vin.addEventListener('pointerup', rel); vin.addEventListener('pointercancel', rel);
     $('rpm').onclick = () => { rpm = rpm == 33 ? 45 : 33; $('bdg').textContent = rpm == 45 ? '45 RPM' : '33 1/3 RPM'; rate(); };
 
-    // VU + анимация
     const VN = 14;
     ['vl', 'vr'].forEach(id => { for (let i = 0; i < VN; i++) $(id).insertAdjacentHTML('beforeend', `<s class="${i > 10 ? 'r' : i > 7 ? 'y' : 'g'}"></s>`); });
     const fL = new Uint8Array(128), fR = new Uint8Array(128);
@@ -1961,11 +2042,6 @@
       $('bl').firstChild.style.fill = $('th').firstChild.style.fill = l ? 'currentColor' : 'none';
     }
     $('bl').onclick = $('th').onclick = like;
-
-    function modal(h) { $('mc').innerHTML = h; hyd($('mc')); $('mo').classList.add('on'); }
-    const closeM = () => $('mo').classList.remove('on');
-    $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
-    const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
 
     $('bpa').onclick = () => {
       const t = T(); if (!t) return;
@@ -2496,7 +2572,7 @@
 
     const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
     addEventListener('resize', () => { draw(); pins(); updateTitleMarquee(); });
-    hyd(); applyCfg();
+    hyd(); applyCfg(); refreshOfflineUI();
     (async () => { await odb(); await load(0, 0); requestAnimationFrame(loopF); })();
   </script>
 </body>
