@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vinyl-deck-studio-v3';
+const CACHE_NAME = 'vinyl-deck-studio-v4';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
