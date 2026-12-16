@@ -2531,5 +2531,47 @@
       `<div class="ph" aria-hidden="true"><span><b>${text}</b><b>${text}</b></span></div>`);
   })();
 </script>
+  <!-- VinylDeck: кнопки «Офлайн» и «i». Вставить целиком перед </body>, после прошлого блока -->
+<style>
+  #boffline { display: inline-flex !important; align-items: center; gap: .45rem; height: 2.4rem; padding: 0 .7rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1c1e24; color: var(--s); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+  #boffline i { width: .45rem; height: .45rem; border-radius: 50%; background: #f59e0b; }
+  #boffline.strict { border-color: #22c55e; color: #bbf7d0; }
+  #boffline.strict i { background: #22c55e; }
+  #binfo { display: grid !important; }
+</style>
+<script>
+  (() => {
+    const gear = document.getElementById('bs');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:.5rem;justify-content:flex-end;width:100%';
+    ['boffline', 'binfo'].forEach(id => document.getElementById(id)?.remove());
+    row.innerHTML = '<button type="button" id="boffline"><i></i><span></span></button><button type="button" class="ib" id="binfo">i</button>';
+    gear.parentElement.prepend(row);
+
+    const off = document.getElementById('boffline');
+    let strict = localStorage.getItem('vds_strict_offline') === '1';
+    const paint = () => {
+      off.classList.toggle('strict', strict);
+      off.querySelector('span').textContent = strict ? 'Офлайн: кэш' : 'Офлайн';
+    };
+    const send = () => navigator.serviceWorker?.controller?.postMessage({ type: 'SET_STRICT_OFFLINE', enabled: strict });
+    off.onclick = () => {
+      strict = !strict;
+      localStorage.setItem('vds_strict_offline', strict ? '1' : '0');
+      send(); paint();
+      toast(strict ? 'Включён режим работы из кэша' : 'Обычный режим кэша и сети');
+    };
+    paint();
+    navigator.serviceWorker?.register('./sw.js').then(send).catch(() => {});
+
+    document.getElementById('binfo').onclick = () => modal(
+      mh('Офлайн-режим и кэш') +
+      '<p>Аудиофайлы хранятся в IndexedDB, а само приложение — в кэше Service Worker (sw.js).</p>' +
+      '<p>Интернет нужен при первом открытии, после обновления приложения, для кнопки «Из сети» и внешних ссылок, а также если iOS очистила кэш.</p>' +
+      '<p>Чтобы слушать без сети: откройте приложение онлайн, загрузите треки через Library и нажмите «Офлайн».</p>' +
+      '<button class="pb" type="button" onclick="closeM()">Понятно</button>'
+    );
+  })();
+</script>
 </body>
 </html>
