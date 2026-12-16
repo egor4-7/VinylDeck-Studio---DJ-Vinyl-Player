@@ -80,18 +80,6 @@
       z-index: 40;
     }
 
-    .dots {
-      display: flex;
-      gap: .45rem;
-    }
-
-    .dots b {
-      width: .85rem;
-      height: .85rem;
-      border-radius: 50%;
-      cursor: pointer;
-    }
-
     .tabs {
       display: flex;
       gap: .2rem;
@@ -145,6 +133,38 @@
       transform: translateY(-50%);
       color: var(--s);
       pointer-events: none;
+      z-index: 2;
+    }
+
+    .sr-marquee {
+      position: absolute;
+      left: 2.2rem;
+      right: 2.1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      overflow: hidden;
+      white-space: nowrap;
+      pointer-events: none;
+      color: var(--s);
+      font-size: .92rem;
+      opacity: .75;
+      z-index: 1;
+      display: none;
+    }
+
+    .sr-marquee.show {
+      display: block;
+    }
+
+    .sr-marquee span {
+      display: inline-block;
+      padding-left: 100%;
+      animation: searchTicker 9s linear infinite;
+    }
+
+    @keyframes searchTicker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
     }
 
     #sx {
@@ -162,6 +182,7 @@
       cursor: pointer;
       color: var(--s);
       padding: 0;
+      z-index: 2;
     }
 
     #sx:hover {
@@ -624,12 +645,15 @@
     }
 
     #kwi {
-      width: 9rem;
-      height: 1.8rem;
+      width: 12rem;
+      min-width: 11.5rem;
+      flex: 1;
+      max-width: 16rem;
+      height: 1.9rem;
       border-radius: 99px;
       border: 1px dashed var(--bd);
       background: 0;
-      padding: 0 .7rem;
+      padding: 0 .75rem;
       outline: 0;
     }
 
@@ -1297,7 +1321,6 @@
     }
 
     @media(max-width:740px) {
-      .dots { display: none; }
       .hero { grid-template-columns: 1fr; }
       .bot { grid-template-columns: 1fr; }
       .sr { width: 100%; order: 3; }
@@ -1311,11 +1334,6 @@
   <div class="app">
     <header class="top">
       <div style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap">
-        <div class="dots">
-          <b style="background:#ff5f57" onclick="stopP()"></b>
-          <b style="background:#febc2e" onclick="pauseP()"></b>
-          <b style="background:#28c840" onclick="fs()"></b>
-        </div>
         <nav class="tabs">
           <button class="tab on" data-v="player" type="button"><i data-i="music"></i>Player</button>
           <button class="tab" data-v="library" type="button"><i data-i="list"></i>Library</button>
@@ -1326,7 +1344,8 @@
       <div style="display:flex;gap:.5rem;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap">
         <div class="sr" id="sw">
           <i data-i="search"></i>
-          <input id="si" placeholder="Search music, artists, markers..." autocomplete="off">
+          <input id="si" aria-label="Search music, artists, markers" autocomplete="off">
+          <div class="sr-marquee show" id="smq"><span>Search music, artists, markers...</span></div>
           <button id="sx" type="button" title="Очистить поиск"><i data-i="x"></i></button>
           <div id="dd"></div>
         </div>
@@ -1611,7 +1630,6 @@
     $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
     const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
 
-    // Офлайн-режим (кэш) и справка «i»
     let strictOffline = localStorage.vds_strict_offline === '1';
     let swActive = false;
 
@@ -1982,7 +2000,6 @@
       if (au.paused) au.play().then(() => { setPlay(true); syncMediaSessionState(); }).catch(() => {});
       else { au.pause(); setPlay(false); syncMediaSessionState(); }
     };
-    const pauseP = () => { au.pause(); setPlay(false); syncMediaSessionState(); }, stopP = () => { au.pause(); au.currentTime = 0; setPlay(false); draw(); syncMediaSessionState(); };
     function jump(s) {
       if (isEqActive()) wa();
       if (!au.duration) return;
@@ -2042,6 +2059,11 @@
       $('bl').firstChild.style.fill = $('th').firstChild.style.fill = l ? 'currentColor' : 'none';
     }
     $('bl').onclick = $('th').onclick = like;
+
+    function modal(h) { $('mc').innerHTML = h; hyd($('mc')); $('mo').classList.add('on'); }
+    const closeM = () => $('mo').classList.remove('on');
+    $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
+    const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
 
     $('bpa').onclick = () => {
       const t = T(); if (!t) return;
@@ -2252,10 +2274,15 @@
       } catch { toast('Нет сети — локальные данные'); }
     };
 
-    const si = $('si'), dd = $('dd');
+    const si = $('si'), dd = $('dd'), smq = $('smq');
+    function syncSearchMarquee() {
+      if (!smq || !si) return;
+      smq.classList.toggle('show', document.activeElement !== si && si.value.length === 0);
+    }
     function search(raw) {
       const q = raw.trim().toLowerCase();
       $('sx').style.display = q ? 'grid' : 'none';
+      syncSearchMarquee();
       if (!q) { dd.style.display = 'none'; return; }
       const h = [];
       tracks.forEach((t, i) => {
@@ -2279,7 +2306,8 @@
     }
 
     si.oninput = e => search(e.target.value);
-    si.onfocus = e => e.target.value && search(e.target.value);
+    si.onfocus = e => { syncSearchMarquee(); if (e.target.value) search(e.target.value); };
+    si.onblur = () => setTimeout(syncSearchMarquee, 120);
     $('sx').onclick = () => { si.value = ''; search(''); si.focus(); };
     document.addEventListener('click', e => { if (!$('sw').contains(e.target)) dd.style.display = 'none'; });
 
@@ -2570,9 +2598,8 @@
       $('c-rs').onclick = () => { Object.assign(cfg, { fs: 14, vs: 300, bs: 40, skip: 15 }); applyCfg(); closeM(); };
     };
 
-    const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
-    addEventListener('resize', () => { draw(); pins(); updateTitleMarquee(); });
-    hyd(); applyCfg(); refreshOfflineUI();
+    addEventListener('resize', () => { draw(); pins(); updateTitleMarquee(); syncSearchMarquee(); });
+    hyd(); applyCfg(); refreshOfflineUI(); syncSearchMarquee();
     (async () => { await odb(); await load(0, 0); requestAnimationFrame(loopF); })();
   </script>
 </body>
