@@ -1,655 +1,821 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#171a22" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VinylDeck Studio" />
   <title>VinylDeck Studio</title>
   <style>
     :root {
-      --vd-bg: #171a22;
-      --vd-bg-top: #222631;
-      --vd-surface: rgba(255, 255, 255, 0.05);
-      --vd-surface-2: rgba(255, 255, 255, 0.08);
-      --vd-border: rgba(255, 255, 255, 0.12);
-      --vd-text: #f4f6fa;
-      --vd-muted: #94a3b8;
+      --fs: 14;
+      --vs: 300;
+      --bs: 40;
+      --bg: #111215;
+      --p: #17181c;
+      --c: #1f2128;
+      --bd: rgba(255, 255, 255, .1);
+      --t: #f5f6f8;
+      --s: #a0a4b0;
+      --pk: #ff2d6f;
+      --am: #f59e0b;
+      --cy: #22d3ee;
     }
 
-    * { box-sizing: border-box; }
-
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { font-size: calc(var(--fs) * 1px); }
     body {
       margin: 0;
-      min-height: 100dvh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top, #232836 0%, #11141b 65%);
-      color: var(--vd-text);
-      padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+      background: #0b0c0e;
+      color: var(--t);
+      font-family: -apple-system, "SF Pro Text", Roboto, sans-serif;
+      overflow-x: hidden;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    svg.i { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-    .app-shell {
-      max-width: 720px;
-      margin: 0 auto;
-      display: grid;
-      gap: 16px;
-    }
+    .app { max-width: 1700px; margin: auto; background: var(--bg); min-height: 100dvh; display: flex; flex-direction: column; }
+    .top { display: flex; gap: .8rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: .7rem 1rem; background: #141519; border-bottom: 1px solid var(--bd); position: sticky; top: 0; z-index: 40; }
+    .dots { display: none !important; }
+    .tabs { display: flex; gap: .2rem; background: rgba(255, 255, 255, .04); padding: .2rem; border-radius: .7rem; border: 1px solid var(--bd); }
+    .tab, .sub { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: .5rem; border: 0; background: 0; color: var(--s); font-weight: 600; cursor: pointer; }
+    .tab.on, .sub.on { background: #2a2d37; color: #fff; }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border-radius: 18px;
-      background: var(--vd-surface);
-      border: 1px solid var(--vd-border);
-    }
+    .sr { position: relative; width: min(100%, 280px); }
+    .sr input { width: 100%; height: 2.4rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1c1e24; padding: 0 2.2rem 0 2.2rem; outline: 0; }
+    .sr input:focus { border-color: var(--cy); }
+    .sr > .i { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--s); pointer-events: none; }
+    #sx { position: absolute; right: .45rem; top: 50%; transform: translateY(-50%); width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .08); display: none; place-items: center; cursor: pointer; color: var(--s); padding: 0; }
+    #sx:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+    #sx .i { width: .9rem; height: .9rem; }
 
-    .topbar h1 {
-      margin: 0;
-      font-size: 18px;
-    }
+    .ph { position: absolute; left: 2.4rem; right: .8rem; top: 50%; transform: translateY(-50%); overflow: hidden; white-space: nowrap; color: var(--s); pointer-events: none; }
+    .ph span { display: inline-block; animation: phRun 12s linear infinite; }
+    .ph b { font-weight: 400; padding-right: 3em; }
+    #si:focus ~ .ph, #si:not(:placeholder-shown) ~ .ph { display: none; }
+    @keyframes phRun { to { transform: translateX(-50%); } }
 
-    .topbar-actions {
-      display: flex;
-      gap: 8px;
-    }
+    #dd { position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: 280px; max-width: calc(100vw - 24px); max-height: 360px; overflow-y: auto; overflow-x: hidden; background: #1b1d23; border: 1px solid var(--bd); border-radius: .8rem; display: none; padding: .35rem; z-index: 90; box-shadow: 0 18px 40px rgba(0, 0, 0, .65); }
+    .hit { display: flex; align-items: center; gap: .65rem; width: 100%; min-width: 0; text-align: left; border: 0; background: transparent; padding: .55rem .6rem; border-radius: .55rem; cursor: pointer; }
+    .hit:hover { background: rgba(255, 255, 255, .08); }
+    .hit em { font-style: normal; font-size: .7rem; font-weight: 700; padding: .18rem .45rem; border-radius: .35rem; background: rgba(34, 211, 238, .15); color: var(--cy); flex-shrink: 0; }
+    .hit > div { flex: 1; min-width: 0; overflow: hidden; }
+    .hit > div > div, .hit > div > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .card {
-      padding: 16px;
-      border-radius: 18px;
-      background: var(--vd-surface);
-      border: 1px solid var(--vd-border);
-    }
+    .ib { width: 2.4rem; height: 2.4rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1c1e24; color: var(--s); display: grid; place-items: center; cursor: pointer; }
+    .ib:hover { color: #fff; border-color: rgba(255, 255, 255, .24); }
+    #boffline { display: inline-flex !important; align-items: center; gap: .45rem; height: 2.4rem; padding: 0 .7rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1c1e24; color: var(--s); font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    #boffline i { width: .45rem; height: .45rem; border-radius: 50%; background: #f59e0b; }
+    #boffline.strict { border-color: #22c55e; color: #bbf7d0; }
+    #boffline.strict i { background: #22c55e; }
+    #binfo { display: grid !important; }
 
-    .card h2, .card h3 {
-      margin: 0 0 12px;
-      font-size: 16px;
-    }
+    .view { display: none; flex-direction: column; flex: 1; }
+    .view.on { display: flex; }
 
-    .filters {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
+    .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(300px, 390px); gap: 1.2rem; padding: 1.2rem; align-items: center; }
+    .tt { position: relative; width: calc(var(--vs) * 1px); height: calc(var(--vs) * 1px); aspect-ratio: 1 / 1; margin: auto; border-radius: 6%; background: radial-gradient(circle at 35% 30%, #262830, #121317 78%); border: 1px solid var(--bd); box-shadow: 0 20px 45px #0009; user-select: none; touch-action: none; }
+    .pl { position: absolute; inset: 5%; border-radius: 50%; background: repeating-conic-gradient(#fff6 0 1deg, #0000 1deg 3.5deg), radial-gradient(#18191d 90%, #3c3f48 91%); padding: 2.2%; }
+    #vin { width: 100%; height: 100%; border-radius: 50%; position: relative; cursor: grab; display: grid; place-items: center; background: repeating-radial-gradient(#0d0e11 0 2px, #1f2128 3px, #0e0f12 4.5px); will-change: transform; }
+    #vin:before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, #0000 0 45deg, #ffffff2b 72deg, #0000 98deg 225deg, #ffffff20 252deg, #0000 278deg); pointer-events: none; }
+    #lab { --lab-d: calc(var(--vs) * 0.31px); width: var(--lab-d); height: var(--lab-d); border-radius: 50% !important; background: radial-gradient(circle at 35% 30%, #f5e6d8, #c48b78 58%, #6d3b32); background-size: cover; background-position: center; border: 2px solid #141518; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; padding: 10%; text-align: center; font-size: calc(var(--vs) * 0.025px); font-weight: 800; color: #2b1410; line-height: 1.15; position: relative; overflow: hidden; }
+    #lab span { background: rgba(255, 245, 238, .84); padding: .12em .45em; border-radius: .35em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hole { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(#e5e7eb, #52525b); border: 1.5px solid #090a0c; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    .piv { position: absolute; left: 88%; top: 12%; width: 0; height: 0; z-index: 6; pointer-events: none; }
+    .piv i { position: absolute; width: calc(var(--vs) * .14px); height: calc(var(--vs) * .14px); border-radius: 50%; left: calc(var(--vs) * -.07px); top: calc(var(--vs) * -.07px); background: radial-gradient(circle at 35% 30%, #9ca3af, #27272a 65%, #111); border: 2px solid #fff2; box-shadow: 0 5px 12px #000a; }
+    #arm { position: absolute; left: calc(var(--vs) * -.008px); top: 0; width: calc(var(--vs) * .016px); height: calc(var(--vs) * .6px); border-radius: 4px; background: linear-gradient(90deg, #f3f4f6, #71717a 55%, #d4d4d8); transform-origin: 50% 0; transform: rotate(-12deg); transition: transform .6s cubic-bezier(.25, 1, .5, 1); box-shadow: 2px 6px 10px #000a; }
+    #arm u { position: absolute; bottom: -4%; left: -60%; width: 220%; height: 9%; background: #18181b; border: 1px solid #fff4; border-radius: 3px; transform: rotate(-8deg); }
+    #arm u:after { content: ""; position: absolute; left: 40%; top: 15%; width: 20%; height: 40%; background: var(--pk); }
+    .bdg { position: absolute; bottom: 2%; left: 3%; font-size: .75rem; font-weight: 700; padding: .2rem .5rem; border-radius: .4rem; background: #000a; color: var(--s); }
+    .bdg.on { color: var(--am); }
+    .rpm { position: absolute; bottom: 2%; right: 3%; font-size: .75rem; font-weight: 700; padding: .2rem .5rem; border-radius: .4rem; background: #1f2128; border: 1px solid var(--bd); color: var(--s); cursor: pointer; }
 
-    .filters input, .filters select {
-      width: 100%;
-      height: 38px;
-      padding: 0 10px;
-      border-radius: 10px;
-      border: 1px solid var(--vd-border);
-      background: rgba(10, 12, 18, 0.65);
-      color: var(--vd-text);
-      font-size: 13px;
-    }
+    .meta { display: flex; flex-direction: column; gap: .55rem; min-width: 0; }
+    .row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: space-between; }
+    .pill { font-size: .8rem; font-weight: 700; padding: .25rem .55rem; border-radius: .4rem; background: var(--c); border: 1px solid var(--bd); color: var(--s); }
+    .title-box { width: 100%; min-width: 0; overflow: hidden; position: relative; display: flex; align-items: center; }
+    h1 { margin: 0; font-size: 1.9rem; line-height: 1.18; white-space: nowrap; display: inline-block; will-change: transform; transform: translateX(0px); }
+    h1.marquee-run { animation: titleSlide var(--title-dur, 10s) ease-in-out infinite; }
+    @keyframes titleSlide { 0%, 16% { transform: translateX(0px); } 72%, 86% { transform: translateX(calc(var(--title-shift, 0px) * -1)); } 100% { transform: translateX(0px); } }
+    .a1 { font-size: 1.2rem; font-weight: 600; color: #d6d9e2; overflow-wrap: anywhere; }
+    .a2, .rel { color: var(--s); }
+    .al { font-weight: 600; color: #c5c9d4; }
+    .chip { font-size: .8rem; padding: .25rem .6rem; border-radius: .4rem; background: #ffffff10; border: 1px solid var(--bd); cursor: pointer; display: inline-block; margin: 0 .3rem .3rem 0; }
+    .rk { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--bd); padding-top: .6rem; }
+    .st { border: 0; background: 0; font-size: 1.5rem; color: #4b505e; cursor: pointer; padding: 0 .1rem; }
+    .st.on { color: #fbbf24; }
+    .kw { font-size: .8rem; padding: .2rem .6rem; border-radius: 99px; background: #c084fc24; border: 1px solid #c084fc4d; color: #e9d5ff; }
+    .kw button { border: 0; background: 0; cursor: pointer; opacity: .7; }
+    #kwi { width: 15em; max-width: 100%; height: 1.8rem; border-radius: 99px; border: 1px dashed var(--bd); background: 0; padding: 0 1em; outline: 0; }
 
-    .track-list {
-      display: grid;
-      gap: 8px;
-    }
+    .con { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
+    .cd { background: var(--p); border: 1px solid var(--bd); border-radius: .9rem; padding: .7rem .8rem; }
+    .lb { font-size: .75rem; font-weight: 700; letter-spacing: .07em; color: var(--s); }
+    .bp { display: flex; align-items: center; gap: .4rem; margin: .3rem 0 .5rem; flex-wrap: wrap; }
+    .sb { min-width: 1.8rem; height: 1.8rem; border-radius: .4rem; border: 1px solid var(--bd); background: #23262f; cursor: pointer; font-weight: 700; display: inline-grid; place-items: center; }
+    #bd { font-size: 1.6rem; font-weight: 800; min-width: 4.5rem; text-align: center; }
+    input[type=range] { width: 100%; accent-color: #d946ef; }
+    .key { text-align: center; cursor: pointer; display: flex; flex-direction: column; justify-content: center; min-width: 5.5rem; }
+    .key b { font-size: 1.6rem; color: #f472b6; }
+    .key small { color: var(--s); }
+    .eq { display: flex; justify-content: space-around; gap: .4rem; margin-top: .4rem; }
+    .kn { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: .7rem; color: var(--s); }
+    .knob { width: 3.6rem; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a3d48, #17191e 72%); border: 2px solid #2b2e38; position: relative; cursor: ns-resize; touch-action: none; }
+    .knob i { position: absolute; left: 50%; top: 8%; width: 3px; height: 30%; margin-left: -1.5px; background: var(--am); border-radius: 2px; transform-origin: 50% 150%; }
+    .kn .r { display: flex; justify-content: space-between; width: 100%; font-size: .6rem; }
+    .lv { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+    .vu { display: flex; gap: .25rem; height: 6.5rem; }
+    .vc { display: flex; flex-direction: column-reverse; gap: 2px; }
+    .vc s { width: .5rem; height: .3rem; border-radius: 1px; background: #23262f; }
+    .vc s.on.g { background: #22c55e; }
+    .vc s.on.y { background: #eab308; }
+    .vc s.on.r { background: #ef4444; }
 
-    .track-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--vd-surface-2);
-      font-size: 13px;
-    }
+    .wf { padding: .3rem 1.2rem .6rem; }
+    .wb { position: relative; background: #141519; border: 1px solid var(--bd); border-radius: .8rem; padding: 1.8rem 3rem .7rem .9rem; }
+    #wc { position: relative; height: 5.5rem; cursor: pointer; }
+    #cv { width: 100%; height: 100%; display: block; }
+    #pins { position: absolute; inset: -1.4rem 0 0; pointer-events: none; }
+    .pin { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: auto; cursor: pointer; }
+    .pin b { min-width: 1.3rem; height: 1.3rem; border-radius: .3rem; font-size: .7rem; color: #111; display: grid; place-items: center; }
+    .pin s { width: 1.5px; height: 6.6rem; opacity: .8; }
+    .zm { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: .3rem; }
+    .tm { display: flex; justify-content: space-between; color: var(--s); font-size: .8rem; margin-top: .3rem; }
 
-    .track-meta {
-      color: var(--vd-muted);
-      font-size: 12px;
-      white-space: nowrap;
-    }
+    .tr { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .4rem 1.2rem .9rem; flex-wrap: wrap; border-bottom: 1px solid var(--bd); }
+    .ag, .tc { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; justify-content: center; }
+    .tc { gap: .6rem; }
+    .lbtn { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: calc(var(--bs) * 1.5px); padding: .4rem; border-radius: .6rem; border: 0; background: 0; color: var(--s); font-size: .75rem; cursor: pointer; }
+    .lbtn.on, .tb.on { color: var(--pk); }
+    .tb, .sk, .pp { display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #e5e7eb; background: 0; border: 1px solid transparent; }
+    .tb { width: calc(var(--bs) * 1px); height: calc(var(--bs) * 1px); }
+    .sk { width: calc(var(--bs) * 1.1px); height: calc(var(--bs) * 1.1px); border-color: var(--bd); background: #1b1d24; font-weight: 800; font-size: .8rem; }
+    .pp { width: calc(var(--bs) * 1.45px); height: calc(var(--bs) * 1.45px); border: 2px solid #fff4; background: linear-gradient(145deg, #2b2f3b, #1a1c23); }
+    .pp .i, .tb .i { width: calc(var(--bs) * .5px); height: calc(var(--bs) * .5px); }
+    .lp { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem; border-radius: .6rem; border: 1px solid var(--bd); background: #191b21; }
+    .lp.on { border-color: var(--cy); background: #22d3ee1f; }
+    .lp button, .lp select { border: 0; background: 0; cursor: pointer; outline: 0; }
+    .lp option { background: #1b1d24; }
 
-    /* --- Экран / шторка настроек --- */
-    .settings-drawer {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 9000;
-      background: rgba(6, 8, 12, 0.72);
-      backdrop-filter: blur(10px);
-      padding: 16px;
-      overflow-y: auto;
-    }
+    .bot { display: grid; grid-template-columns: 1.15fr 1.15fr .8fr; gap: 1rem; padding: 1rem 1.2rem 1.4rem; }
+    .bc { background: var(--p); border: 1px solid var(--bd); border-radius: .9rem; padding: .7rem .8rem; min-width: 0; display: flex; flex-direction: column; gap: .6rem; }
+    .sbr { display: flex; gap: .3rem; border-bottom: 1px solid var(--bd); padding-bottom: .5rem; flex-wrap: wrap; align-items: center; }
+    .ml { display: flex; flex-direction: column; gap: .35rem; max-height: 17rem; overflow: auto; }
+    .mr { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem; border-radius: .5rem; background: #1c1e24; cursor: pointer; }
+    .mb { min-width: 1.4rem; height: 1.3rem; border-radius: .3rem; color: #111; font-weight: 800; font-size: .8rem; display: grid; place-items: center; }
+    .mr .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mr small { color: var(--s); }
+    .rb { border: 0; background: 0; color: var(--s); cursor: pointer; display: grid; place-items: center; }
+    .ab { display: grid; grid-template-columns: 7rem 1fr; gap: .8rem; }
+    .art { width: 7rem; aspect-ratio: 1; border-radius: .6rem; background: radial-gradient(circle at 35% 30%, #f5e6d8, #c48b78 58%, #6d3b32); background-size: cover; background-position: center; }
+    .ab p, pre { margin: 0; line-height: 1.5; color: #cbd0dc; white-space: pre-wrap; font-family: inherit; }
+    .it { display: grid; grid-template-columns: 5.5rem 1fr; gap: .4rem; font-size: .9rem; }
+    .it span:nth-child(odd) { color: #6e7380; }
+    .pb { padding: .55rem 1rem; border-radius: .6rem; border: 0; background: var(--pk); color: #fff; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; justify-content: center; }
+    .sc { padding: .55rem 1rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1f222a; cursor: pointer; font-weight: 600; display: inline-flex; gap: .4rem; align-items: center; justify-content: center; }
+    .sc.danger { border-color: rgba(255, 95, 87, .35); color: #ff8a84; }
 
-    .settings-drawer.is-open {
-      display: block;
-    }
+    .lib { padding: 1.2rem; gap: 1rem; }
+    .lg { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .8rem; }
+    .lc { background: var(--p); border: 1px solid var(--bd); border-radius: .8rem; padding: .8rem; cursor: pointer; display: flex; gap: .8rem; align-items: center; }
+    .lc.on { border-color: var(--pk); }
+    .lc-check { width: 1.25rem; height: 1.25rem; accent-color: var(--pk); cursor: pointer; flex: none; }
+    .lc-del { margin-left: auto; width: 2.1rem; height: 2.1rem; border-radius: .5rem; border: 1px solid var(--bd); background: rgba(255, 255, 255, .04); color: var(--s); display: grid; place-items: center; cursor: pointer; flex: none; }
+    .cover-picker-box { display: flex; align-items: center; gap: .75rem; padding: .65rem; border-radius: .75rem; background: #121318; border: 1px solid var(--bd); }
+    .cover-preview { width: 3.8rem; height: 3.8rem; border-radius: .55rem; background: radial-gradient(circle at 35% 30%, #f5e6d8, #c48b78 58%, #6d3b32); background-size: cover; background-position: center; border: 1px solid var(--bd); flex: none; }
 
-    .settings-sheet {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 18px;
-      border-radius: 22px;
-      background: linear-gradient(180deg, var(--vd-bg-top) 0%, var(--vd-bg) 100%);
-      border: 1px solid var(--vd-border);
-    }
+    .mo { position: fixed; inset: 0; background: #000a; backdrop-filter: blur(6px); display: none; place-items: center; z-index: 120; padding: 1rem; }
+    .mo.on { display: grid; }
+    .mc { width: 100%; max-width: 460px; max-height: 92dvh; overflow: auto; background: #191b22; border: 1px solid var(--bd); border-radius: 1rem; padding: 1.1rem; display: flex; flex-direction: column; gap: .8rem; }
+    .mc h3 { margin: 0; }
+    .mi { width: 100%; padding: .55rem .7rem; border-radius: .6rem; border: 1px solid var(--bd); background: #121318; outline: 0; }
+    .sl { display: grid; grid-template-columns: 8rem 1fr 3rem; gap: .6rem; align-items: center; }
 
-    .settings-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
+    /* Умные плейлисты, FAQ, контакты, CloudTips */
+    .vd-smart-bar { display: none; width: 100%; padding: .8rem; border-radius: .8rem; background: var(--p); border: 1px solid var(--bd); gap: .6rem; flex-direction: column; }
+    .vd-smart-bar.on { display: flex; }
+    .vd-smart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .5rem; }
+    .vd-faq-box { border-top: 1px solid var(--bd); padding-top: .7rem; display: flex; flex-direction: column; gap: .45rem; }
+    .vd-faq-box details { background: #121318; border: 1px solid var(--bd); border-radius: .6rem; padding: .5rem .7rem; }
+    .vd-faq-box summary { cursor: pointer; font-weight: 600; font-size: .9rem; list-style: none; }
+    .vd-faq-box p { margin: .45rem 0 0; color: var(--s); font-size: .85rem; line-height: 1.45; }
+    .vd-links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    .vd-support-btn { grid-column: 1 / -1; }
+    .vd-wn-list { margin: 0; padding-left: 1.2rem; color: #d6dce8; line-height: 1.5; font-size: .92rem; }
+    .vd-wn-list li + li { margin-top: .35rem; }
 
-    .settings-head h2 {
-      margin: 0;
-      font-size: 18px;
-    }
+    #toast { position: fixed; bottom: 1.3rem; left: 50%; transform: translateX(-50%); background: #232631; border: 1px solid var(--bd); padding: .5rem 1rem; border-radius: 99px; opacity: 0; pointer-events: none; transition: .2s; z-index: 200; }
+    #toast.on { opacity: 1; }
 
-    /* --- Модалка «Что нового» --- */
-    .vd-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 16px env(safe-area-inset-right) calc(16px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
-      background: rgba(6, 8, 12, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-    .vd-backdrop.is-open { display: flex; }
-
-    .vd-sheet {
-      width: 100%;
-      max-width: 480px;
-      border-radius: 22px;
-      padding: 18px 18px 16px;
-      background: linear-gradient(180deg, var(--vd-bg-top) 0%, var(--vd-bg) 100%);
-      color: var(--vd-text);
-      border: 1px solid var(--vd-border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    }
-
-    .vd-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-
-    .vd-badge {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid var(--vd-border);
-      color: #cbd5e1;
-    }
-
-    .vd-icon-close {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: 1px solid var(--vd-border);
-      background: var(--vd-surface);
-      color: var(--vd-muted);
-      font-size: 18px;
-      line-height: 1;
-      cursor: pointer;
-    }
-
-    .vd-title {
-      margin: 0 0 10px;
-      font-size: 19px;
-      line-height: 1.25;
-      font-weight: 700;
-    }
-
-    .vd-list {
-      margin: 0 0 16px;
-      padding-left: 18px;
-      color: #d6dce8;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-    .vd-list li + li { margin-top: 6px; }
-
-    .vd-btn-primary {
-      width: 100%;
-      height: 46px;
-      border: 0;
-      border-radius: 14px;
-      font-size: 15px;
-      font-weight: 700;
-      color: #0b0d12;
-      background: linear-gradient(180deg, #f8fafc 0%, #dbe2ec 100%);
-      cursor: pointer;
-    }
-
-    .vd-support-inline {
-      display: block;
-      width: 100%;
-      margin-top: 10px;
-      padding: 6px 0;
-      background: none;
-      border: 0;
-      color: var(--vd-muted);
-      font-size: 13px;
-      text-align: center;
-      cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    /* --- Блок настроек: FAQ + Контакты + Поддержка --- */
-    .vd-panel {
-      margin-top: 16px;
-      padding: 16px;
-      border-radius: 18px;
-      background: var(--vd-surface);
-      border: 1px solid var(--vd-border);
-    }
-
-    .vd-faq details {
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 10px 0;
-    }
-    .vd-faq details:first-of-type { border-top: 0; padding-top: 0; }
-    .vd-faq summary {
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 600;
-      color: #e2e8f0;
-      list-style: none;
-    }
-    .vd-faq summary::-webkit-details-marker { display: none; }
-    .vd-faq p {
-      margin: 8px 0 2px;
-      font-size: 13px;
-      line-height: 1.45;
-      color: #cbd5e1;
-    }
-
-    .vd-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .vd-btn-sec {
-      height: 40px;
-      border-radius: 12px;
-      border: 1px solid var(--vd-border);
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--vd-text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .vd-btn-support {
-      grid-column: 1 / -1;
-      height: 42px;
-      border-radius: 12px;
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      background: rgba(244, 63, 94, 0.14);
-      color: #fecdd3;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .vd-toast {
-      position: fixed;
-      left: 50%;
-      bottom: calc(20px + env(safe-area-inset-bottom));
-      transform: translateX(-50%) translateY(20px);
-      padding: 10px 16px;
-      border-radius: 999px;
-      background: #0f172a;
-      color: #f8fafc;
-      border: 1px solid var(--vd-border);
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 10000;
-    }
-    .vd-toast.is-visible {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    @media(max-width:1180px) { .hero { grid-template-columns: auto 1fr; } .con { grid-column: 1 / -1; } .bot { grid-template-columns: 1fr 1fr; } .bot > :last-child { grid-column: 1 / -1; } }
+    @media(max-width:740px) { .hero { grid-template-columns: 1fr; } .bot { grid-template-columns: 1fr; } .sr { width: 100%; order: 3; } #dd { left: 0; right: 0; min-width: 0; width: 100%; } .tr { justify-content: center; } h1 { font-size: 1.5rem; } }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <h1>VinylDeck Studio</h1>
-      <div class="topbar-actions">
-        <button type="button" class="vd-btn-sec" id="openWhatsNewBtn">Что нового</button>
-        <button type="button" class="vd-btn-sec" id="openSettingsBtn">Настройки</button>
+  <div class="app">
+    <header class="top">
+      <div style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap">
+        <div class="dots">
+          <b style="background:#ff5f57" onclick="stopP()"></b>
+          <b style="background:#febc2e" onclick="pauseP()"></b>
+          <b style="background:#28c840" onclick="fs()"></b>
+        </div>
+        <nav class="tabs">
+          <button class="tab on" data-v="player" type="button"><i data-i="music"></i>Player</button>
+          <button class="tab" data-v="library" type="button"><i data-i="list"></i>Library</button>
+          <button class="tab" data-v="dj" type="button"><i data-i="sliders"></i>DJ</button>
+          <button class="tab" data-v="notes" type="button"><i data-i="note"></i>Notes</button>
+        </nav>
+      </div>
+      <div style="display:flex;gap:.5rem;align-items:center;flex:1;justify-content:flex-end;flex-wrap:wrap">
+        <div class="sr" id="sw">
+          <i data-i="search"></i>
+          <input id="si" placeholder="Search music, artists, markers..." autocomplete="off">
+          <button id="sx" type="button" title="Очистить поиск"><i data-i="x"></i></button>
+          <div id="dd"></div>
+        </div>
+        <div style="display:flex;gap:.5rem;justify-content:flex-end;width:100%">
+          <button type="button" id="boffline"><i></i><span></span></button>
+          <button type="button" class="ib" id="binfo">i</button>
+          <button class="ib" id="bq" type="button" title="Очередь"><i data-i="list"></i></button>
+          <button class="ib" id="bs" type="button" title="Настройки"><i data-i="gear"></i></button>
+        </div>
       </div>
     </header>
 
-    <section class="card">
-      <h2>Умные плейлисты</h2>
-      <div class="filters">
-        <input id="filterGenre" type="text" placeholder="Жанр (например, House)" />
-        <input id="filterTag" type="text" placeholder="Тег (например, night)" />
-        <select id="filterRating">
-          <option value="0">Рейтинг: любой</option>
-          <option value="3">От 3 ★</option>
-          <option value="4">От 4 ★</option>
-          <option value="5">Только 5 ★</option>
-        </select>
-        <input id="filterBpmMin" type="number" placeholder="BPM от" />
-        <input id="filterBpmMax" type="number" placeholder="BPM до" />
-        <input id="filterKey" type="text" placeholder="Тональность (Am)" />
+    <main class="view on" id="v-player">
+      <section class="hero">
+        <div class="tt" id="tt">
+          <div class="pl">
+            <div id="vin">
+              <div id="lab"><span id="la"></span><span id="lt"></span></div>
+              <div class="hole"></div>
+            </div>
+          </div>
+          <div class="piv"><i></i><div id="arm"><u></u></div></div>
+          <div class="bdg" id="bdg">33 1/3 RPM</div>
+          <button class="rpm" id="rpm" type="button">33 / 45</button>
+        </div>
+
+        <div class="meta">
+          <div class="row">
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+              <span class="pill" id="sf"></span>
+              <span class="pill" id="sq"></span>
+              <span class="pill" id="sb"></span>
+            </div>
+            <div style="display:flex;gap:.4rem">
+              <button class="ib" id="th" type="button"><i data-i="heart"></i></button>
+              <button class="ib" id="tm" type="button"><i data-i="more"></i></button>
+            </div>
+          </div>
+          <div class="title-box" id="titleBox"><h1 id="ti"></h1></div>
+          <div>
+            <div class="a1" id="ar"></div>
+            <div class="a2" id="ft"></div>
+          </div>
+          <div class="al" id="alb"></div>
+          <div class="rel" id="rl"></div>
+          <div id="gn"></div>
+          <div class="rk">
+            <div id="stars"></div>
+            <div id="kws" style="display:flex;gap:.3rem;flex-wrap:wrap"></div>
+            <input id="kwi" placeholder="+ ключевое слово">
+          </div>
+        </div>
+
+        <aside class="con" id="console">
+          <div class="cd">
+            <div class="row"><span class="lb">BPM</span></div>
+            <div class="bp">
+              <button class="sb" id="bm" type="button"><i data-i="minus"></i></button>
+              <span id="bd"></span>
+              <button class="sb" id="bpl" type="button"><i data-i="plus"></i></button>
+              <button class="sb" id="tap" type="button" style="padding:0 .6rem">Tap</button>
+            </div>
+            <input type="range" id="bsl" min="50" max="200" step="0.5">
+          </div>
+          <div class="cd key" id="key"><span class="lb">KEY</span><b id="kc"></b><small id="km"></small></div>
+          <div class="cd"><span class="lb">EQ</span><div class="eq" id="eq"></div></div>
+          <div class="cd lv"><span class="lb">LEVEL</span><div class="vu"><div class="vc" id="vl"></div><div class="vc" id="vr"></div></div><span class="lb">L &nbsp;R</span></div>
+        </aside>
+      </section>
+
+      <section class="wf">
+        <div class="wb">
+          <div id="wc"><canvas id="cv"></canvas><div id="pins"></div></div>
+          <div class="zm">
+            <button class="sb" id="zi" type="button"><i data-i="plus"></i></button>
+            <button class="sb" id="zo" type="button"><i data-i="minus"></i></button>
+          </div>
+          <div class="tm"><span id="te">0:00</span><span id="tl">-0:00</span></div>
+        </div>
+      </section>
+
+      <section class="tr">
+        <div class="ag">
+          <button class="lbtn" id="bl" type="button"><i data-i="heart"></i>Like</button>
+          <button class="lbtn" id="bpa" type="button"><i data-i="listplus"></i>Add to Playlist</button>
+          <button class="lbtn" id="bdl" type="button"><i data-i="download"></i>Download</button>
+          <button class="lbtn" id="bsh" type="button"><i data-i="share"></i>Share</button>
+          <button class="lbtn" id="bmo" type="button"><i data-i="more"></i>More</button>
+        </div>
+        <div class="tc">
+          <button class="tb" id="bsf" type="button"><i data-i="shuffle"></i></button>
+          <button class="tb" id="bpr" type="button"><i data-i="prev"></i></button>
+          <button class="sk" id="sb1" type="button"></button>
+          <button class="pp" id="pp" type="button"><i data-i="play"></i></button>
+          <button class="sk" id="sf1" type="button"></button>
+          <button class="tb" id="bnx" type="button"><i data-i="next"></i></button>
+          <button class="tb" id="brp" type="button"><i data-i="repeat"></i></button>
+          <div class="lp" id="lpb">
+            <button id="lpt" type="button"><i data-i="loop"></i></button>
+            <select id="lps">
+              <option value="1">1 beat</option>
+              <option value="2">2 beats</option>
+              <option value="4" selected>4 beats</option>
+              <option value="8">8 beats</option>
+              <option value="16">16 beats</option>
+            </select>
+          </div>
+        </div>
+        <div class="ag">
+          <button class="lbtn" id="bam" type="button"><i data-i="bookmark"></i>Add Marker</button>
+          <button class="lbtn" id="ban" type="button"><i data-i="mic"></i>Audio Note</button>
+          <button class="lbtn" id="btn" type="button"><i data-i="note"></i>Note</button>
+        </div>
+      </section>
+
+      <section class="bot">
+        <div class="bc">
+          <div class="sbr">
+            <button class="sub on" data-s="markers" type="button"><i data-i="bookmark"></i>Markers</button>
+            <button class="sub" data-s="notes" type="button"><i data-i="note"></i>Notes</button>
+            <button class="sub" data-s="audio" type="button"><i data-i="mic"></i>Audio Notes</button>
+          </div>
+          <div class="ml" id="ml"></div>
+        </div>
+        <div class="bc">
+          <div class="sbr" style="justify-content:space-between">
+            <div>
+              <button class="sub on" data-n="about" type="button">About</button>
+              <button class="sub" data-n="lyrics" type="button">Lyrics</button>
+              <button class="sub" data-n="credits" type="button">Credits</button>
+            </div>
+            <button class="sc" id="fo" type="button"><i data-i="globe"></i>Из сети</button>
+          </div>
+          <div id="ic"></div>
+        </div>
+        <div class="bc">
+          <div class="row" style="font-weight:700"><span>More Info</span><button class="rb" id="em" type="button"><i data-i="chev"></i></button></div>
+          <div class="it" id="mi"></div>
+        </div>
+      </section>
+    </main>
+
+    <section class="view lib" id="v-library">
+      <div class="row">
+        <div>
+          <h2 style="margin:0">Моя медиатека</h2>
+          <div style="color:var(--s)">MP3, FLAC, WAV, M4A, MP4 — хранятся локально (IndexedDB)</div>
+        </div>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+          <input type="file" id="fi" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg,.opus,.wma,.aiff,.mp4" multiple hidden>
+          <button class="pb" id="up" type="button"><i data-i="upload"></i><span>Загрузить MP3</span></button>
+          <button class="sc" id="fl" type="button"><i data-i="heart"></i><span>Избранные</span></button>
+          <button class="sc" id="vdSmartToggle" type="button"><i data-i="sliders"></i><span>Умные</span></button>
+          <button class="sc" id="selModeBtn" type="button"><span>Выбрать</span></button>
+          <button class="sc danger" id="selAllBtn" type="button" style="display:none"><span>Все</span></button>
+          <button class="pb" id="delSelectedBtn" type="button" style="display:none"><i data-i="trash"></i><span id="delSelectedLabel">Удалить (0)</span></button>
+          <button class="sc danger" id="delAllTracksBtn" type="button"><i data-i="trash"></i><span>Удалить все</span></button>
+        </div>
       </div>
-      <div class="track-list" id="smartPlaylistResult"></div>
+
+      <div class="vd-smart-bar" id="vdSmartPanel">
+        <div class="row">
+          <b style="font-size:.95rem">Умный фильтр медиатеки</b>
+          <span style="color:var(--s);font-size:.82rem" id="vdSmartCount"></span>
+        </div>
+        <div class="vd-smart-grid">
+          <input class="mi" id="vdFGenre" placeholder="Жанр (House)">
+          <input class="mi" id="vdFTag" placeholder="Тег / keyword">
+          <select class="mi" id="vdFRating">
+            <option value="0">Рейтинг: любой</option>
+            <option value="3">От 3 ★</option>
+            <option value="4">От 4 ★</option>
+            <option value="5">Только 5 ★</option>
+          </select>
+          <input class="mi" id="vdFBpmMin" type="number" placeholder="BPM от">
+          <input class="mi" id="vdFBpmMax" type="number" placeholder="BPM до">
+          <input class="mi" id="vdFKey" placeholder="Key (8A / Am)">
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="pb" type="button" id="vdSmartPlayFirst">Играть первый найденный</button>
+          <button class="sc" type="button" id="vdSmartReset">Сбросить</button>
+        </div>
+      </div>
+
+      <div class="lg" id="lg"></div>
     </section>
   </div>
 
-  <!-- Экран настроек с якорем #settingsContainer -->
-  <div class="settings-drawer" id="settingsDrawer" role="dialog" aria-modal="true" aria-label="Настройки">
-    <div class="settings-sheet">
-      <div class="settings-head">
-        <h2>Настройки</h2>
-        <button type="button" class="vd-icon-close" id="closeSettingsBtn" aria-label="Закрыть">&times;</button>
-      </div>
-      <p class="track-meta" style="margin:0 0 8px;">Локальный кэш и параметры плеера</p>
-      <div id="settingsContainer"></div>
-    </div>
-  </div>
-
-  <!-- Модалка «Что нового и баг-фиксы» -->
-  <div class="vd-backdrop" id="vdWhatsNewModal" role="dialog" aria-modal="true" aria-labelledby="vdWnTitle">
-    <div class="vd-sheet">
-      <div class="vd-top">
-        <span class="vd-badge" id="vdWnVersion">v1.4.0</span>
-        <button type="button" class="vd-icon-close" id="vdWnCloseIcon" aria-label="Закрыть">&times;</button>
-      </div>
-      <h2 class="vd-title" id="vdWnTitle">Что нового и баг-фиксы</h2>
-      <ul class="vd-list" id="vdWnList"></ul>
-      <button type="button" class="vd-btn-primary" id="vdWnCloseBtn">Закрыть</button>
-      <button type="button" class="vd-support-inline" id="vdWnSupportBtn">Поддержать разработчика (CloudTips)</button>
-    </div>
-  </div>
-
-  <!-- Шаблон секции для вставки в #settingsContainer -->
-  <template id="vdSettingsExtraTemplate">
-    <section class="vd-panel" aria-label="Частые вопросы и связь">
-      <h3>Частые вопросы и пути решения</h3>
-      <div class="vd-faq">
-        <details>
-          <summary>Не применилось обновление или старый интерфейс</summary>
-          <p>Перезагрузите страницу или полностью закройте и снова откройте PWA, чтобы Service Worker подтянул свежий кэш.</p>
-        </details>
-        <details>
-          <summary>Сколько музыки можно хранить в IndexedDB?</summary>
-          <p>Жёсткого лимита нет — браузер выделяет квоту по свободному месту на устройстве. Большие архивы лучше держать и вне браузера.</p>
-        </details>
-        <details>
-          <summary>Почему нельзя подключить папку на постоянную автосинхронизацию?</summary>
-          <p>В мобильных браузерах доступ к папкам ограничен. Надёжнее выбирать пачку файлов через множественный выбор.</p>
-        </details>
-        <details>
-          <summary>Музыка ставится на паузу при блокировке экрана</summary>
-          <p>Проверьте режим энергосбережения и возобновите воспроизведение через системную шторку / Media Session.</p>
-        </details>
-      </div>
-
-      <div class="vd-actions">
-        <button type="button" class="vd-btn-sec" data-vd-action="tg">Telegram @egor23u</button>
-        <button type="button" class="vd-btn-sec" data-vd-action="threads">Threads @egor1999u</button>
-        <button type="button" class="vd-btn-support" data-vd-action="support">Поддержать разработчика</button>
-      </div>
-    </section>
-  </template>
-
-  <div class="vd-toast" id="vdToast" role="status" aria-live="polite"></div>
+  <div class="mo" id="mo"><div class="mc" id="mc"></div></div>
+  <div id="toast"></div>
 
   <script>
-    (() => {
-      const APP_META = {
-        name: 'VinylDeck Studio',
-        version: '1.4.0',
-        tgUsername: 'egor23u',
-        threadsUsername: 'egor1999u',
-        supportUrl: 'https://pay.cloudtips.ru/p/6ce3fa3d',
-        changelog: [
-          'Добавлены умные плейлисты по жанру/тегам, рейтингу, BPM и тональности',
-          'Добавлен раздел FAQ и пути решения прямо в настройках',
-          'Добавлена быстрая связь с разработчиком (Telegram / Threads) и поддержка CloudTips',
-          'Окно «Что нового и баг-фиксы» показывается один раз после обновления сборки'
-        ]
-      };
+    const APP_VER = '1.4.0';
+    const META = {
+      name: 'VinylDeck Studio',
+      version: APP_VER,
+      tg: 'egor23u',
+      threads: 'egor1999u',
+      supportUrl: 'https://pay.cloudtips.ru/p/6ce3fa3d',
+      changelog: [
+        'Умные плейлисты в Library по жанру, тегу, рейтингу, BPM и тональности',
+        'Раздел «Частые вопросы и пути решения» в Настройках',
+        'Быстрая связь с разработчиком (Telegram @egor23u, Threads @egor1999u) с копированием шаблона',
+        'Поддержка разработчика через CloudTips'
+      ]
+    };
+    const SEEN_KEY = 'vds_whats_new_seen_v';
 
-      const STORAGE_KEY = 'vinyldeck_whats_new_seen_version';
-      const DEMO_TRACKS = [
-        { title: 'Midnight Dub', artist: 'Koma', genre: 'House', tags: ['night', 'vinyl'], rating: 5, bpm: 124, key: 'Am' },
-        { title: 'Tape Drift', artist: 'Sora', genre: 'Ambient', tags: ['chill'], rating: 4, bpm: 92, key: 'Cm' },
-        { title: 'Warehouse Cut', artist: 'Rift', genre: 'Techno', tags: ['club', 'night'], rating: 5, bpm: 132, key: 'Fm' },
-        { title: 'Warm Groove', artist: 'Lina', genre: 'House', tags: ['warm'], rating: 3, bpm: 121, key: 'Am' }
-      ];
+    const $ = id => document.getElementById(id);
+    const P = {
+      play: '<path d="M6 4l14 8-14 8z" fill="currentColor"/>',
+      pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>',
+      prev: '<path d="M19 20L9 12l10-8z" fill="currentColor"/><path d="M5 4v16"/>',
+      next: '<path d="M5 4l10 8-10 8z" fill="currentColor"/><path d="M19 4v16"/>',
+      shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+      repeat: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/>',
+      loop: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/>',
+      heart: '<path d="M20.8 5.6a5.5 5.5 0 00-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 22l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z"/>',
+      listplus: '<path d="M3 6h12M3 12h12M3 18h8M18 14v6M15 17h6"/>',
+      download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+      share: '<path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/>',
+      upload: '<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>',
+      more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+      bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+      mic: '<path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v4"/>',
+      note: '<path d="M4 4h16v12H8l-4 4z"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+      x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+      gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
+      list: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+      globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/>',
+      chev: '<path d="M9 6l6 6-6 6"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      minus: '<path d="M5 12h14"/>',
+      link: '<path d="M10 14a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 10a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>',
+      stop: '<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',
+      file: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>'
+    };
 
-      const modal = document.getElementById('vdWhatsNewModal');
-      const verEl = document.getElementById('vdWnVersion');
-      const listEl = document.getElementById('vdWnList');
-      const closeBtn = document.getElementById('vdWnCloseBtn');
-      const closeIcon = document.getElementById('vdWnCloseIcon');
-      const wnSupportBtn = document.getElementById('vdWnSupportBtn');
-      const toastEl = document.getElementById('vdToast');
+    const ic = n => `<svg class="i" viewBox="0 0 24 24">${P[n] || ''}</svg>`;
+    const hyd = r => (r || document).querySelectorAll('[data-i]').forEach(e => { e.outerHTML = ic(e.dataset.i); });
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = s => !isFinite(s) || s < 0 ? '0:00' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    const toast = m => { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(e.t); e.t = setTimeout(() => e.classList.remove('on'), 2300); };
 
-      const settingsDrawer = document.getElementById('settingsDrawer');
-      const openSettingsBtn = document.getElementById('openSettingsBtn');
-      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-      const openWhatsNewBtn = document.getElementById('openWhatsNewBtn');
+    const COL = ['#f59e0b', '#ef4444', '#38bdf8', '#c084fc', '#22c55e', '#fb7185'];
+    const KEYS = [['8A', 'A Minor'], ['9A', 'E Minor'], ['10A', 'B Minor'], ['11A', 'F# Minor'], ['12A', 'Db Minor'], ['1A', 'Ab Minor'], ['2A', 'Eb Minor'], ['3A', 'Bb Minor'], ['4A', 'F Minor'], ['5A', 'C Minor'], ['6A', 'G Minor'], ['7A', 'D Minor']];
+    const mk = (id, o) => Object.assign({ id, featuring: '', coverUrl: '', tags: [], keywords: [], rating: 0, liked: false, bpm: 122, baseBpm: 122, keyIndex: 0, markers: [], notes: [], audioNotes: [], lyrics: '', lyricsUrl: '', credits: '', country: '—', style: '', genre: '', trackCount: '1 track', physicalFormat: 'Digital' }, o);
 
-      let toastTimer = null;
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('is-visible');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2600);
+    const DEF = () => [
+      mk('track-1', { title: 'A Message For The DJ (Jimpster Red Light Remix)', artist: 'Delano Smith', featuring: 'Diamondancer', album: 'A Message For The DJ', label: 'Still Music', catalog: 'STH 002', released: '2006-03-20', year: '2006', trackCount: '3 tracks', genre: 'Deep House', style: 'Detroit House', tags: ['Deep House', 'Detroit', 'House', 'Minimal'], keywords: ['warm groove', 'vocal hook'], rating: 5, liked: true, fmtB: 'FLAC', qB: '24-bit 44.1 kHz', bB: '1.6 MB/s', physicalFormat: 'Vinyl, 12", 33 1/3 RPM', country: 'USA', about: 'Один из самых известных релизов Delano Smith на Still Music при участии Diamondancer.', credits: 'Written & Produced by Delano Smith\nVocals: Diamondancer\nRemix: Jimpster', markers: [{ id: 'a', code: 'A', time: 4, title: 'Intro beat', note: 'Хороший момент для микса', color: COL[0] }] }),
+      mk('track-2', { title: 'Midnight Groove In Detroit', artist: 'Delano Smith', album: 'Detroit Heritage EP', label: 'Mixmode', catalog: 'MM-014', released: '2008-11-12', year: '2008', genre: 'Deep House', style: 'Detroit', tags: ['Deep House', 'Analog'], rating: 4, bpm: 124, baseBpm: 124, keyIndex: 2, fmtB: 'WAV', qB: '24-bit 48 kHz', bB: '2.3 MB/s', physicalFormat: 'Vinyl, 12", 45 RPM', country: 'USA', about: 'Аналоговый релиз с плотным саб-басом.', lyrics: 'Инструментал.' })
+    ];
+
+    let tracks = JSON.parse(localStorage.vds_t || 'null') || DEF();
+    let pls = JSON.parse(localStorage.vds_p || 'null') || [{ id: 'p1', name: 'Deep House Set', ids: ['track-1'] }];
+    let cfg = Object.assign({ fs: 14, vs: 300, bs: 40, skip: 15 }, JSON.parse(localStorage.vds_c || '{}'));
+    let cur = 0, playing = false, holding = false, shuf = false, rep = false, loop = false, lb = 4, ls = 0, zoom = 1, rpm = 33, sub = 'markers', nt = 'about', onlyLiked = false, selectMode = false, selectedIds = new Set(), buf = null, rbuf = null, peaks = [], blobUrl = null;
+    let smartActive = false, smartMatchedIds = null;
+
+    const T = () => tracks[cur] || tracks[0];
+    const save = () => { try { localStorage.vds_t = JSON.stringify(tracks); localStorage.vds_p = JSON.stringify(pls); } catch { toast('Недостаточно места в хранилище для сохранения'); } };
+
+    function buildTemplate() {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || Boolean(navigator.standalone);
+      const platform = navigator.userAgentData?.platform || navigator.platform || 'unknown';
+      return `Привет, Егор! По ${META.name} (v${META.version})\nРежим: ${standalone ? 'PWA' : 'Браузер'} • ${platform}\nИдея / баг: `;
+    }
+
+    async function openSocial(url) {
+      const tpl = buildTemplate();
+      try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tpl); toast('Шаблон скопирован — вставьте в чат'); } } catch {}
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function openWhatsNew(force = false) {
+      if (!force && localStorage.getItem(SEEN_KEY) === META.version) return;
+      const items = META.changelog.map(x => `<li>${esc(x)}</li>`).join('');
+      modal(
+        mh(`Что нового • v${esc(META.version)}`) +
+        `<ul class="vd-wn-list">${items}</ul>` +
+        `<div style="display:flex;flex-direction:column;gap:.5rem">` +
+          `<button class="pb" type="button" id="vdWnClose">Закрыть</button>` +
+          `<button class="sc" type="button" id="vdWnSupport">Поддержать разработчика (CloudTips)</button>` +
+        `</div>`
+      );
+      $('vdWnClose').onclick = () => { localStorage.setItem(SEEN_KEY, META.version); closeM(); };
+      $('vdWnSupport').onclick = () => window.open(META.supportUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function updateTitleMarquee() {
+      const box = $('titleBox'), h1 = $('ti');
+      if (!box || !h1) return;
+      h1.classList.remove('marquee-run');
+      const extra = Math.ceil(h1.scrollWidth - box.clientWidth);
+      if (extra > 4) {
+        const shift = extra + 18;
+        h1.style.setProperty('--title-shift', shift + 'px');
+        h1.style.setProperty('--title-dur', Math.max(8, Math.min(20, (shift / 32) + 5)).toFixed(1) + 's');
+        void h1.offsetWidth;
+        h1.classList.add('marquee-run');
       }
+    }
 
-      function openWhatsNew() {
-        verEl.textContent = `v${APP_META.version}`;
-        listEl.innerHTML = APP_META.changelog.map((item) => `<li>${item}</li>`).join('');
-        modal.classList.add('is-open');
+    function applyCfg() {
+      const r = document.documentElement.style;
+      r.setProperty('--fs', cfg.fs); r.setProperty('--vs', cfg.vs); r.setProperty('--bs', cfg.bs);
+      localStorage.vds_c = JSON.stringify(cfg);
+      $('sb1').textContent = '-' + cfg.skip; $('sf1').textContent = '+' + cfg.skip;
+      draw(); requestAnimationFrame(updateTitleMarquee);
+    }
+
+    // IndexedDB
+    let db;
+    const odb = () => new Promise(r => { const q = indexedDB.open('vdsAudio', 1); q.onupgradeneeded = e => e.target.result.createObjectStore('f', { keyPath: 'id' }); q.onsuccess = e => { db = e.target.result; r(); }; q.onerror = () => r(); });
+    const putB = (id, blob) => new Promise((r, rej) => { if (!db) return rej(); const t = db.transaction('f', 'readwrite'); t.objectStore('f').put({ id, blob }); t.oncomplete = r; t.onerror = () => rej(t.error); });
+    const getB = id => new Promise(r => { if (!db) return r(null); const q = db.transaction('f').objectStore('f').get(id); q.onsuccess = () => r(q.result ? q.result.blob : null); q.onerror = () => r(null); });
+    const delB = id => new Promise(r => { if (!db) return r(); const t = db.transaction('f', 'readwrite'); t.objectStore('f').delete(id); t.oncomplete = t.onerror = r; });
+    const clearAllB = () => new Promise(r => { if (!db) return r(); const t = db.transaction('f', 'readwrite'); t.objectStore('f').clear(); t.oncomplete = t.onerror = r; });
+
+    function demo(bpm, dur = 32) {
+      const sr = 22050, n = sr * dur, b = 60 / bpm;
+      const d = new DataView(new ArrayBuffer(44 + n * 2));
+      const w = (o, s) => [...s].forEach((c, j) => d.setUint8(o + j, c.charCodeAt(0)));
+      w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) { const t = i / sr, bp = (t % b) / b; d.setInt16(44 + i * 2, Math.sin(6.283 * (48 + 95 * Math.exp(-bp * 28)) * (t % b)) * Math.exp(-bp * 14) * .45 * 32767, true); }
+      return new Blob([d.buffer], { type: 'audio/wav' });
+    }
+
+    const au = new Audio(); au.setAttribute('playsinline', ''); au.preload = 'auto';
+    let ctx, src, lo, mi, hi, spl, aL, aR, eqv = { low: 0, mid: 0, high: 0 };
+    const isEqActive = () => Math.abs(eqv.low) > 0.05 || Math.abs(eqv.mid) > 0.05 || Math.abs(eqv.high) > 0.05;
+    function wa() {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        src = ctx.createMediaElementSource(au);
+        lo = ctx.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 250;
+        mi = ctx.createBiquadFilter(); mi.type = 'peaking'; mi.frequency.value = 1200;
+        hi = ctx.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 4200;
+        spl = ctx.createChannelSplitter(2); aL = ctx.createAnalyser(); aR = ctx.createAnalyser(); aL.fftSize = aR.fftSize = 256;
+        src.connect(lo); lo.connect(mi); mi.connect(hi); hi.connect(ctx.destination); hi.connect(spl); spl.connect(aL, 0); spl.connect(aR, 1);
       }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    }
+    function setEq(b, v) { eqv[b] = Math.max(-26, Math.min(6, v)); if (isEqActive() && !ctx) wa(); ({ low: lo, mid: mi, high: hi }[b] || { gain: {} }).gain.value = eqv[b]; }
 
-      function closeWhatsNew() {
-        localStorage.setItem(STORAGE_KEY, APP_META.version);
-        modal.classList.remove('is-open');
+    const vin = $('vin'), arm = $('arm');
+    let ang = 0, hold = false, wasP = false, la = 0, lt = 0;
+    const pa = (x, y) => { const r = vin.getBoundingClientRect(); return Math.atan2(y - r.top - r.height / 2, x - r.left - r.width / 2); };
+    vin.addEventListener('pointerdown', e => { e.preventDefault(); wa(); vin.setPointerCapture(e.pointerId); hold = holding = true; wasP = playing; if (playing) au.pause(); la = pa(e.clientX, e.clientY); lt = performance.now(); $('bdg').textContent = 'HOLD / SCRATCH'; $('bdg').classList.add('on'); });
+    vin.addEventListener('pointermove', e => { if (!hold) return; const n = performance.now(), a = pa(e.clientX, e.clientY); let d = a - la; if (d > Math.PI) d -= 6.283; if (d < -Math.PI) d += 6.283; ang = (ang + d * 57.3) % 360; vin.style.transform = `rotate(${ang}deg)`; if (au.duration && Math.abs(d) > .004) au.currentTime = Math.max(0, Math.min(au.duration - .1, au.currentTime + d / 6.283 * 1.8)); la = a; lt = n; });
+    const rel = () => { if (!hold) return; hold = holding = false; $('bdg').textContent = rpm == 45 ? '45 RPM' : '33 1/3 RPM'; $('bdg').classList.remove('on'); if (wasP) au.play().then(() => setPlay(true)).catch(() => {}); };
+    vin.addEventListener('pointerup', rel); vin.addEventListener('pointercancel', rel);
+    $('rpm').onclick = () => { rpm = rpm == 33 ? 45 : 33; $('bdg').textContent = rpm == 45 ? '45 RPM' : '33 1/3 RPM'; rate(); };
+
+    const VN = 14;
+    ['vl', 'vr'].forEach(id => { for (let i = 0; i < VN; i++) $(id).insertAdjacentHTML('beforeend', `<s class="${i > 10 ? 'r' : i > 7 ? 'y' : 'g'}"></s>`); });
+    const fL = new Uint8Array(128), fR = new Uint8Array(128);
+    let lf = performance.now();
+    function loopF(n) {
+      const dt = (n - lf) / 1e3; lf = n; const t = T();
+      if (!document.hidden) {
+        if (t && playing && !holding && !au.paused) { ang = (ang + (rpm == 45 ? 270 : 200) * (t.bpm / t.baseBpm) * dt) % 360; vin.style.transform = `rotate(${ang}deg)`; }
+        if (au.duration) arm.style.transform = `rotate(${playing ? 2 + 20 * (au.currentTime / au.duration) : -12}deg)`;
+        let l = 0, r = 0;
+        if (playing && !holding && !au.paused && aL) { aL.getByteFrequencyData(fL); aR.getByteFrequencyData(fR); let a = 0, b = 0; for (let i = 0; i < 32; i++) { a += fL[i]; b += fR[i]; } l = Math.min(1, a / 8160 * 1.65); r = Math.min(1, b / 8160 * 1.65); }
+        [['vl', l], ['vr', r]].forEach(([id, v]) => [...$(id).children].forEach((s, i) => s.classList.toggle('on', i < Math.round(v * VN))));
       }
+      if (t && loop && playing && au.duration && au.currentTime >= ls + 60 / t.bpm * lb) au.currentTime = ls;
+      requestAnimationFrame(loopF);
+    }
 
-      function buildFeedbackTemplate() {
-        const isStandalone =
-          window.matchMedia('(display-mode: standalone)').matches || Boolean(navigator.standalone);
-        const platform = navigator.userAgentData?.platform || navigator.platform || 'unknown';
-        return (
-          `Привет, Егор! По приложению ${APP_META.name} (v${APP_META.version})\n` +
-          `Режим: ${isStandalone ? 'PWA' : 'Браузер'} • Платформа: ${platform}\n` +
-          `Идея / баг: `
-        );
+    const cv = $('cv');
+    function mkPeaks(b) { const n = 190, d = b.getChannelData(0), st = Math.max(1, Math.floor(d.length / n)), p = []; let m = .01; for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < st; j += 16) s = Math.max(s, Math.abs(d[i * st + j] || 0)); p.push(s); m = Math.max(m, s); } return p.map(v => Math.max(.12, v / m)); }
+    function draw() { const r = $('wc').getBoundingClientRect(), dp = devicePixelRatio || 1; cv.width = r.width * dp; cv.height = r.height * dp; const x = cv.getContext('2d'); x.scale(dp, dp); const w = r.width, h = r.height, pr = au.duration ? au.currentTime / au.duration : 0, c = Math.max(40, Math.floor(peaks.length / zoom)), bw = Math.max(2, w / c - 1.5); for (let i = 0; i < c; i++) { const a = peaks[Math.min(peaks.length - 1, Math.floor(i * zoom))] || .3, rt = i / c, bh = a * h * .9; x.globalAlpha = rt <= pr ? 1 : .5; x.fillStyle = `hsl(${rt * 300},80%,55%)`; x.beginPath(); x.roundRect(rt * w, (h - bh) / 2, bw, bh, 2); x.fill(); } x.globalAlpha = 1; x.fillStyle = '#fff'; x.fillRect(pr * w, 0, 2, h); }
+    function pins() { const L = $('pins'); L.innerHTML = ''; const t = T(); if (!t) return; const d = au.duration || 32; t.markers.forEach(m => { const e = document.createElement('div'); e.className = 'pin'; e.style.left = Math.min(100, m.time / d * 100) + '%'; e.innerHTML = `<b style="background:${m.color}">${esc(m.code)}</b><s style="background:${m.color}"></s>`; e.onclick = ev => { ev.stopPropagation(); jump(m.time); }; L.appendChild(e); }); }
+
+    function setPlay(p) { playing = p; $('pp').innerHTML = ic(p ? 'pause' : 'play'); }
+    const toggle = () => { if (isEqActive()) wa(); if (au.paused) au.play().then(() => setPlay(true)).catch(() => {}); else { au.pause(); setPlay(false); } };
+    const pauseP = () => { au.pause(); setPlay(false); }, stopP = () => { au.pause(); au.currentTime = 0; setPlay(false); draw(); };
+    function jump(s) { if (!au.duration) return; au.currentTime = Math.max(0, Math.min(au.duration - .05, s)); if (loop) ls = au.currentTime; draw(); tl(); }
+    function rate() { const t = T(); if (!t) return; au.preservesPitch = true; au.playbackRate = Math.max(.5, Math.min(2, t.bpm / t.baseBpm * (rpm == 45 ? 1.15 : 1))); }
+    function setBpm(v) { const t = T(); if (!t) return; t.bpm = Math.max(50, Math.min(200, Math.round(v * 2) / 2)); $('bd').textContent = t.bpm.toFixed(1); $('bsl').value = t.bpm; rate(); more(); save(); }
+
+    $('bsl').oninput = e => setBpm(+e.target.value);
+    $('bm').onclick = () => { const t = T(); if (t) setBpm(t.bpm - .5); };
+    $('bpl').onclick = () => { const t = T(); if (t) setBpm(t.bpm + .5); };
+    $('key').onclick = () => { const t = T(); if (!t) return; t.keyIndex = ((t.keyIndex || 0) + 1) % 12; keyUI(); more(); save(); };
+    const keyUI = () => { const t = T(); if (!t) return; const k = KEYS[t.keyIndex || 0]; $('kc').textContent = k[0]; $('km').textContent = k[1]; };
+
+    ['low', 'mid', 'high'].forEach(b => { $('eq').insertAdjacentHTML('beforeend', `<div class="kn"><div class="knob" data-b="${b}"><i></i></div><div class="r"><span>-26</span><span>+6</span></div><b>${b.toUpperCase()}</b></div>`); });
+    document.querySelectorAll('.knob').forEach(k => { const b = k.dataset.b, p = k.firstChild; let dr = 0, y0, v0; const ui = v => { setEq(b, v); p.style.transform = `rotate(${eqv[b] <= 0 ? eqv[b] / 26 * 135 : eqv[b] / 6 * 135}deg)`; }; k.onpointerdown = e => { wa(); dr = 1; y0 = e.clientY; v0 = eqv[b]; k.setPointerCapture(e.pointerId); }; k.onpointermove = e => { if (dr) ui(v0 + (y0 - e.clientY) * .22); }; k.onpointerup = () => dr = 0; });
+
+    $('pp').onclick = toggle;
+    $('sb1').onclick = () => jump(au.currentTime - cfg.skip);
+    $('sf1').onclick = () => jump(au.currentTime + cfg.skip);
+    $('bpr').onclick = () => { if (!tracks.length) return; au.currentTime > 3 ? jump(0) : load((cur - 1 + tracks.length) % tracks.length, 1); };
+    $('bnx').onclick = () => { if (!tracks.length) return; let n = (cur + 1) % tracks.length; if (shuf && tracks.length > 1) do n = Math.floor(Math.random() * tracks.length); while (n == cur); load(n, 1); };
+    $('bsf').onclick = e => { shuf = !shuf; e.currentTarget.classList.toggle('on', shuf); };
+    $('brp').onclick = e => { rep = !rep; e.currentTarget.classList.toggle('on', rep); };
+    $('lpt').onclick = () => { loop = !loop; ls = au.currentTime; $('lpb').classList.toggle('on', loop); };
+    $('lps').onchange = e => lb = +e.target.value;
+
+    const tl = () => { $('te').textContent = fmt(au.currentTime); $('tl').textContent = '-' + fmt(Math.max(0, (au.duration || 0) - au.currentTime)); };
+    au.ontimeupdate = () => { if (!document.hidden) { tl(); draw(); } };
+    au.onloadedmetadata = () => { tl(); pins(); draw(); };
+    au.onended = () => { if (rep) { jump(0); au.play(); } else $('bnx').click(); };
+
+    function like() { const t = T(); if (!t) return; t.liked = !t.liked; save(); likeUI(); }
+    function likeUI() { const t = T(); const l = !!(t && t.liked); $('bl').classList.toggle('on', l); $('th').style.color = l ? 'var(--pk)' : ''; }
+    $('bl').onclick = $('th').onclick = like;
+
+    function modal(h) { $('mc').innerHTML = h; hyd($('mc')); $('mo').classList.add('on'); }
+    const closeM = () => $('mo').classList.remove('on');
+    $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
+    const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
+
+    function side() { const t = T(), B = $('ml'); B.innerHTML = ''; if (!t || !t.markers.length) { B.innerHTML = '<div style="color:var(--s);padding:.6rem">Нет закладок</div>'; return; } t.markers.forEach(m => { const r = document.createElement('div'); r.className = 'mr'; r.innerHTML = `<span class="mb" style="background:${m.color}">${esc(m.code)}</span><small>${fmt(m.time)}</small><b>${esc(m.title)}</b>`; r.onclick = () => jump(m.time); B.appendChild(r); }); }
+    function info() { const t = T(), B = $('ic'); if (!t) return; B.innerHTML = `<div class="ab"><div class="art" style="${t.coverUrl ? `background-image:url('${esc(t.coverUrl)}')` : ''}"></div><div><b>${esc(t.title)}</b><div style="color:var(--s);margin:.3rem 0">${esc(t.artist)}</div><p>${esc(t.about || '')}</p></div></div>`; }
+    function more() { const t = T(); if (!t) return; const k = KEYS[t.keyIndex || 0]; $('mi').innerHTML = [['Label', t.label], ['Genre', t.genre], ['BPM', (+t.bpm).toFixed(1)], ['Key', `${k[0]} (${k[1]})`]].map(([a, b]) => `<span>${a}</span><b>${esc(b || '—')}</b>`).join(''); }
+
+    function render() {
+      const t = T(); if (!t) return;
+      $('sf').textContent = t.fmtB || 'AUDIO'; $('sq').textContent = t.qB || 'Stereo'; $('sb').textContent = t.bB || '';
+      $('ti').textContent = t.title; $('ar').textContent = t.artist; $('ft').textContent = t.featuring ? 'featuring ' + t.featuring : '';
+      $('alb').textContent = t.album; $('rl').textContent = [t.label, t.year, t.catalog].filter(Boolean).join(' • ');
+      $('la').textContent = t.artist; $('lt').textContent = t.title;
+      $('lab').style.backgroundImage = t.coverUrl ? `url("${esc(t.coverUrl)}")` : '';
+      $('gn').innerHTML = t.tags.map(g => `<span class="chip">${esc(g)}</span>`).join('');
+      $('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button class="st ${n <= t.rating ? 'on' : ''}" type="button" data-n="${n}">★</button>`).join('');
+      $('stars').querySelectorAll('.st').forEach(b => b.onclick = () => { t.rating = +b.dataset.n; save(); render(); });
+      $('bd').textContent = (+t.bpm).toFixed(1); $('bsl').value = t.bpm;
+      keyUI(); likeUI(); side(); info(); more(); pins(); draw(); requestAnimationFrame(updateTitleMarquee);
+    }
+
+    async function load(i, auto) {
+      if (!tracks.length) return;
+      cur = Math.max(0, Math.min(tracks.length - 1, i));
+      const t = T();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      let b = await getB(t.id); if (!b) b = demo(t.baseBpm);
+      blobUrl = URL.createObjectURL(b); au.src = blobUrl;
+      rate(); render();
+      try { const arr = await b.arrayBuffer(); const Ctx = window.AudioContext || window.webkitAudioContext; const tmp = new Ctx(); buf = await tmp.decodeAudioData(arr); peaks = mkPeaks(buf); tmp.close().catch(() => {}); draw(); } catch {}
+      if (auto) au.play().then(() => setPlay(true)).catch(() => {});
+    }
+
+    // Умные плейлисты в Library
+    function computeSmart() {
+      const grid = $('lg');
+      if (!smartActive) {
+        smartMatchedIds = null;
+        $('vdSmartCount').textContent = '';
+        [...grid.children].forEach(c => (c.style.display = ''));
+        return;
       }
+      const g = $('vdFGenre').value.trim().toLowerCase();
+      const tag = $('vdFTag').value.trim().toLowerCase();
+      const minR = +$('vdFRating').value || 0;
+      const bMin = $('vdFBpmMin').value ? +$('vdFBpmMin').value : null;
+      const bMax = $('vdFBpmMax').value ? +$('vdFBpmMax').value : null;
+      const k = $('vdFKey').value.trim().toLowerCase();
 
-      async function copyTemplate(text) {
-        try {
-          if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(text);
-            showToast('Шаблон скопирован — вставьте в чат');
-          }
-        } catch (_) {}
-      }
-
-      function openTelegramFeedback() {
-        const text = buildFeedbackTemplate();
-        copyTemplate(text);
-        window.open(
-          `https://t.me/${APP_META.tgUsername}?text=${encodeURIComponent(text)}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
-      }
-
-      function openThreadsFeedback() {
-        const text = buildFeedbackTemplate();
-        copyTemplate(text);
-        window.open(
-          `https://www.threads.net/@${APP_META.threadsUsername}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
-      }
-
-      function openSupportPage() {
-        window.open(APP_META.supportUrl, '_blank', 'noopener,noreferrer');
-      }
-
-      function buildSmartPlaylist(tracks, rules = {}) {
-        const {
-          genre = '',
-          tag = '',
-          minRating = 0,
-          bpmMin = null,
-          bpmMax = null,
-          key = ''
-        } = rules;
-
-        const norm = (v) => String(v || '').trim().toLowerCase();
-        const targetGenre = norm(genre);
-        const targetTag = norm(tag);
-        const targetKey = norm(key);
-
-        return (Array.isArray(tracks) ? tracks : []).filter((track) => {
-          if (targetGenre && norm(track.genre) !== targetGenre) return false;
-
-          if (targetTag) {
-            const tags = Array.isArray(track.tags) ? track.tags.map(norm) : [norm(track.tags)];
-            if (!tags.some((t) => t.includes(targetTag))) return false;
-          }
-
-          const rating = Number(track.rating || 0);
-          if (minRating > 0 && rating < minRating) return false;
-
-          const bpm = Number(track.bpm || 0);
-          if (bpmMin !== null && bpm > 0 && bpm < bpmMin) return false;
-          if (bpmMax !== null && bpm > 0 && bpm > bpmMax) return false;
-
-          if (targetKey && norm(track.key) !== targetKey) return false;
+      const matched = tracks
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => {
+          if (g && !String(t.genre || '').toLowerCase().includes(g)) return false;
+          if (tag && ![...(t.tags || []), ...(t.keywords || [])].join(' ').toLowerCase().includes(tag)) return false;
+          if (minR && (t.rating || 0) < minR) return false;
+          const bpm = +t.bpm || 0;
+          if (bMin !== null && bpm < bMin) return false;
+          if (bMax !== null && bpm > bMax) return false;
+          if (k && !(KEYS[t.keyIndex || 0] || []).join(' ').toLowerCase().includes(k)) return false;
           return true;
         });
+
+      smartMatchedIds = matched.map(x => x.i);
+      $('vdSmartCount').textContent = `Найдено: ${smartMatchedIds.length}`;
+      [...grid.children].forEach(card => { card.style.display = smartMatchedIds.includes(+card.dataset.i) ? '' : 'none'; });
+    }
+
+    function lib() {
+      $('lg').innerHTML = tracks.map((t, i) => ({ t, i })).filter(x => !onlyLiked || x.t.liked).map(({ t, i }) => `
+        <div class="lc ${i == cur ? 'on' : ''}" data-i="${i}" data-id="${esc(t.id)}">
+          <div class="art" style="width:3.6rem;${t.coverUrl ? `background-image:url('${esc(t.coverUrl)}')` : ''}"></div>
+          <div style="min-width:0;flex:1">
+            <b>${esc(t.title)}</b>
+            <div style="color:var(--s)">${esc(t.artist)} • ${esc(t.genre || t.label)}</div>
+            <div style="color:var(--am)">${'★'.repeat(t.rating)} ${t.bpm} BPM • ${KEYS[t.keyIndex || 0][0]}</div>
+          </div>
+        </div>`).join('');
+      $('lg').querySelectorAll('.lc').forEach(c => { c.onclick = () => { load(+c.dataset.i, 1); view('player'); }; });
+      computeSmart();
+    }
+
+    $('vdSmartToggle').onclick = () => {
+      smartActive = !smartActive;
+      $('vdSmartToggle').style.borderColor = smartActive ? 'var(--pk)' : '';
+      $('vdSmartPanel').classList.toggle('on', smartActive);
+      computeSmart();
+    };
+    ['vdFGenre', 'vdFTag', 'vdFRating', 'vdFBpmMin', 'vdFBpmMax', 'vdFKey'].forEach(id => { $(id).addEventListener('input', computeSmart); $(id).addEventListener('change', computeSmart); });
+    $('vdSmartReset').onclick = () => { ['vdFGenre', 'vdFTag', 'vdFBpmMin', 'vdFBpmMax', 'vdFKey'].forEach(id => ($(id).value = '')); $('vdFRating').value = '0'; computeSmart(); };
+    $('vdSmartPlayFirst').onclick = () => { if (!smartMatchedIds?.length) { toast('Нет треков по фильтру'); return; } load(smartMatchedIds[0], 1); view('player'); };
+
+    $('up').onclick = () => { $('fi').value = ''; $('fi').click(); };
+    $('fl').onclick = () => { onlyLiked = !onlyLiked; $('fl').style.borderColor = onlyLiked ? 'var(--pk)' : ''; lib(); };
+    $('fi').onchange = async e => {
+      const fs = [...(e.target.files || [])]; if (!fs.length) return;
+      for (const f of fs) {
+        const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
+        await putB(id, f);
+        const clean = f.name.replace(/\.[^.]+$/, ''), p = clean.split(' - ');
+        tracks.unshift(mk(id, { title: p.length > 1 ? p.slice(1).join(' - ') : clean, artist: p.length > 1 ? p[0] : 'Unknown Artist', genre: 'Electronic', tags: ['Imported'] }));
       }
+      save(); lib(); await load(0, 1);
+    };
 
-      function renderSmartPlaylist() {
-        const rules = {
-          genre: document.getElementById('filterGenre').value,
-          tag: document.getElementById('filterTag').value,
-          minRating: Number(document.getElementById('filterRating').value || 0),
-          bpmMin: document.getElementById('filterBpmMin').value ? Number(document.getElementById('filterBpmMin').value) : null,
-          bpmMax: document.getElementById('filterBpmMax').value ? Number(document.getElementById('filterBpmMax').value) : null,
-          key: document.getElementById('filterKey').value
-        };
+    function view(v) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v == v));
+      $('v-player').classList.toggle('on', v != 'library');
+      $('v-library').classList.toggle('on', v == 'library');
+      if (v == 'library') lib();
+      draw(); requestAnimationFrame(updateTitleMarquee);
+    }
+    document.querySelectorAll('.tab').forEach(t => t.onclick = () => view(t.dataset.v));
+    $('bq').onclick = () => view('library');
 
-        const source = Array.isArray(window.VinylDeckTracks) ? window.VinylDeckTracks : DEMO_TRACKS;
-        const filtered = buildSmartPlaylist(source, rules);
-        const container = document.getElementById('smartPlaylistResult');
+    $('bs').onclick = () => {
+      const S = (k, l, a, b, u) => `<div class="sl"><span>${l}</span><input type="range" id="c-${k}" min="${a}" max="${b}" value="${cfg[k]}"><b id="v-${k}">${cfg[k]}${u}</b></div>`;
+      modal(
+        mh('Настройки') +
+        S('fs', 'Размер шрифта', 11, 22, 'px') + S('vs', 'Размер винила', 200, 460, 'px') + S('bs', 'Размер кнопок', 30, 70, 'px') +
+        `<div class="vd-faq-box">
+          <div style="font-weight:700;font-size:.95rem">Частые вопросы и пути решения</div>
+          <details><summary>Не применилось обновление</summary><p>Перезапустите PWA или обновите страницу, чтобы Service Worker подтянул свежий кэш.</p></details>
+          <details><summary>Сколько музыки поместится в IndexedDB?</summary><p>Жёсткого лимита в ГБ нет — квота зависит от свободного места и браузера. Крупные архивы держите и вне браузера.</p></details>
+          <details><summary>Почему нет постоянной привязки папки?</summary><p>В мобильных браузерах доступ к папкам ограничен; надёжнее выделять файлы множественным выбором.</p></details>
+          <details><summary>Пауза при блокировке экрана</summary><p>Проверьте режим энергосбережения и возобновите воспроизведение через системную шторку.</p></details>
+          <div class="vd-links-grid">
+            <button class="sc" type="button" id="vdTgBtn">Telegram @${META.tg}</button>
+            <button class="sc" type="button" id="vdThBtn">Threads @${META.threads}</button>
+            <button class="pb vd-support-btn" type="button" id="vdSupBtn">Поддержать разработчика</button>
+            <button class="sc vd-support-btn" type="button" id="vdWnReopen">Что нового (v${META.version})</button>
+          </div>
+        </div>`
+      );
+      [['fs', 'px'], ['vs', 'px'], ['bs', 'px']].forEach(([k, u]) => $('c-' + k).oninput = e => { cfg[k] = +e.target.value; $('v-' + k).textContent = cfg[k] + u; applyCfg(); });
+      $('vdTgBtn').onclick = () => openSocial(`https://t.me/${META.tg}?text=${encodeURIComponent(buildTemplate())}`);
+      $('vdThBtn').onclick = () => openSocial(`https://www.threads.net/@${META.threads}`);
+      $('vdSupBtn').onclick = () => window.open(META.supportUrl, '_blank', 'noopener,noreferrer');
+      $('vdWnReopen').onclick = () => openWhatsNew(true);
+    };
 
-        if (!filtered.length) {
-          container.innerHTML = '<div class="track-item"><span class="track-meta">Ничего не найдено по фильтрам</span></div>';
-          return;
-        }
-
-        container.innerHTML = filtered
-          .map(
-            (t) => `
-              <div class="track-item">
-                <div><strong>${t.title}</strong> <span class="track-meta">— ${t.artist}</span></div>
-                <div class="track-meta">${t.genre || '—'} • ${t.bpm || '—'} BPM • ${t.key || '—'} • ${t.rating || 0}★</div>
-              </div>
-            `
-          )
-          .join('');
-      }
-
-      function mountSettingsExtra(targetSelector = '#settingsContainer') {
-        const target = document.querySelector(targetSelector);
-        const tpl = document.getElementById('vdSettingsExtraTemplate');
-        if (!target || !tpl || target.dataset.vdMounted) return;
-
-        const node = tpl.content.cloneNode(true);
-        node.querySelector('[data-vd-action="tg"]')?.addEventListener('click', openTelegramFeedback);
-        node.querySelector('[data-vd-action="threads"]')?.addEventListener('click', openThreadsFeedback);
-        node.querySelector('[data-vd-action="support"]')?.addEventListener('click', openSupportPage);
-        target.appendChild(node);
-        target.dataset.vdMounted = '1';
-      }
-
-      closeBtn.addEventListener('click', closeWhatsNew);
-      closeIcon.addEventListener('click', closeWhatsNew);
-      wnSupportBtn.addEventListener('click', openSupportPage);
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeWhatsNew();
-      });
-
-      openSettingsBtn.addEventListener('click', () => {
-        mountSettingsExtra('#settingsContainer');
-        settingsDrawer.classList.add('is-open');
-      });
-      closeSettingsBtn.addEventListener('click', () => settingsDrawer.classList.remove('is-open'));
-      settingsDrawer.addEventListener('click', (e) => {
-        if (e.target === settingsDrawer) settingsDrawer.classList.remove('is-open');
-      });
-      openWhatsNewBtn.addEventListener('click', openWhatsNew);
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          if (modal.classList.contains('is-open')) closeWhatsNew();
-          else settingsDrawer.classList.remove('is-open');
-        }
-      });
-
-      ['filterGenre', 'filterTag', 'filterRating', 'filterBpmMin', 'filterBpmMax', 'filterKey'].forEach((id) => {
-        document.getElementById(id)?.addEventListener('input', renderSmartPlaylist);
-        document.getElementById(id)?.addEventListener('change', renderSmartPlaylist);
-      });
-
-      function maybeShowWhatsNew() {
-        if (localStorage.getItem(STORAGE_KEY) !== APP_META.version) {
-          openWhatsNew();
-        }
-      }
-
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', maybeShowWhatsNew);
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        });
-      }
-
-      window.addEventListener('DOMContentLoaded', () => {
-        mountSettingsExtra('#settingsContainer');
-        renderSmartPlaylist();
-        maybeShowWhatsNew();
-      });
-
-      window.VinylDeckModules = {
-        APP_META,
-        openWhatsNew,
-        openTelegramFeedback,
-        openThreadsFeedback,
-        openSupportPage,
-        mountSettingsExtra,
-        buildSmartPlaylist,
-        renderSmartPlaylist
-      };
+    // Placeholder marquee
+    (() => {
+      const input = $('si'), text = input.placeholder;
+      input.setAttribute('aria-label', text); input.placeholder = ' ';
+      input.insertAdjacentHTML('afterend', `<div class="ph" aria-hidden="true"><span><b>${text}</b><b>${text}</b></span></div>`);
     })();
+
+    // Offline & Info
+    (() => {
+      const off = $('boffline');
+      let strict = localStorage.getItem('vds_strict_offline') === '1';
+      const paint = () => { off.classList.toggle('strict', strict); off.querySelector('span').textContent = strict ? 'Офлайн: кэш' : 'Офлайн'; };
+      const send = () => navigator.serviceWorker?.controller?.postMessage({ type: 'SET_STRICT_OFFLINE', enabled: strict });
+      off.onclick = () => { strict = !strict; localStorage.setItem('vds_strict_offline', strict ? '1' : '0'); send(); paint(); toast(strict ? 'Включён режим работы из кэша' : 'Обычный режим кэша и сети'); };
+      paint();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => openWhatsNew(false));
+        navigator.serviceWorker.register(`./sw.js?v=${APP_VER}`).then(send).catch(() => {});
+      }
+      $('binfo').onclick = () => modal(mh('Офлайн-режим и кэш') + '<p>Аудиофайлы хранятся в IndexedDB, а приложение — в кэше Service Worker (sw.js).</p><button class="pb" type="button" onclick="closeM()">Понятно</button>');
+    })();
+
+    const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+    addEventListener('resize', () => { draw(); pins(); updateTitleMarquee(); });
+    hyd(); applyCfg();
+    (async () => { await odb(); await load(0, 0); requestAnimationFrame(loopF); setTimeout(() => openWhatsNew(false), 350); })();
   </script>
 </body>
 </html>
