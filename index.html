@@ -55,21 +55,8 @@
     .tab, .sub { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: .5rem; border: 0; background: 0; color: var(--s); font-weight: 600; cursor: pointer; white-space: nowrap; }
     .tab.on, .sub.on { background: #2a2d37; color: #fff; }
 
-    .top-right {
-      display: flex;
-      gap: .5rem;
-      align-items: center;
-      flex: 1 1 auto;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      min-width: 0;
-    }
-    .top-tools {
-      display: flex;
-      gap: .45rem;
-      align-items: center;
-      flex: 0 0 auto;
-    }
+    .top-right { display: flex; gap: .5rem; align-items: center; flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap; min-width: 0; }
+    .top-tools { display: flex; gap: .45rem; align-items: center; flex: 0 0 auto; }
 
     .sr { position: relative; width: min(100%, 280px); min-width: 180px; }
     .sr input { width: 100%; height: 2.4rem; border-radius: .6rem; border: 1px solid var(--bd); background: #1c1e24; padding: 0 2.2rem 0 2.2rem; outline: 0; }
@@ -396,6 +383,7 @@
             <button class="sub on" data-s="markers" type="button"><i data-i="bookmark"></i>Markers</button>
             <button class="sub" data-s="notes" type="button"><i data-i="note"></i>Notes</button>
             <button class="sub" data-s="audio" type="button"><i data-i="mic"></i>Audio Notes</button>
+            <button class="sc" id="subAddBtn" type="button" title="Добавить" style="margin-left:auto;padding:.35rem .65rem">+ Добавить</button>
           </div>
           <div class="ml" id="ml"></div>
         </div>
@@ -406,7 +394,10 @@
               <button class="sub" data-n="lyrics" type="button">Lyrics</button>
               <button class="sub" data-n="credits" type="button">Credits</button>
             </div>
-            <button class="sc" id="fo" type="button"><i data-i="globe"></i>Из сети</button>
+            <div style="display:flex;gap:.35rem;align-items:center">
+              <button class="sc" id="lyricsAddBtn" type="button" style="display:none">+ Текст</button>
+              <button class="sc" id="fo" type="button"><i data-i="globe"></i>Из сети</button>
+            </div>
           </div>
           <div id="ic"></div>
         </div>
@@ -467,7 +458,7 @@
   <div id="toast"></div>
 
   <script>
-    const APP_VER = '1.4.2';
+    const APP_VER = '1.4.3';
     const META = {
       name: 'VinylDeck Studio',
       version: APP_VER,
@@ -475,10 +466,9 @@
       threads: 'egor1999u',
       supportUrl: 'https://pay.cloudtips.ru/p/6ce3fa3d',
       changelog: [
-        'Восстановлен редактор трека и обложки (загрузка + удаление обложки)',
-        'Возвращены обработчики кнопок транспорта, плейлистов, маркеров и заметок',
-        'Исправлено наложение инструментов в верхней панели',
-        'Сохранены умные плейлисты, FAQ, контакты (@egor23u / @egor1999u) и CloudTips'
+        'Добавлена кнопка «+ Добавить» в Markers, Notes и Audio Notes с Отмена / Сохранить',
+        'Добавлена кнопка «+ Текст» во вкладке Lyrics с Отмена / Сохранить',
+        'Сохранён редактор трека и обложки, умные плейлисты, FAQ и контакты'
       ]
     };
     const SEEN_KEY = 'vds_whats_new_seen_v';
@@ -720,7 +710,6 @@
     $('mo').onclick = e => { if (e.target == $('mo')) closeM(); };
     const mh = t => `<div class="row"><h3>${t}</h3><button class="rb" type="button" onclick="closeM()"><i data-i="x"></i></button></div>`;
 
-    // Редактирование трека + загрузка и удаление обложки
     function editT() {
       const t = T(); if (!t) return;
       let draftCover = t.coverUrl || '';
@@ -809,34 +798,102 @@
       try { await navigator.clipboard.writeText(txt); toast('Скопировано'); } catch { toast(txt); }
     };
 
-    $('bam').onclick = () => {
+    function openAddMarkerModal() {
       const t = T(); if (!t) return;
       const sec = Math.floor(au.currentTime || 0), code = String.fromCharCode(65 + ((t.markers || []).length % 26)), color = COL[(t.markers || []).length % COL.length];
-      modal(mh(`Закладка ${fmt(sec)}`) + `<input class="mi" id="vdMTitle" value="Cue ${code}"><input class="mi" id="vdMNote" placeholder="Комментарий"><button class="pb" id="vdMSave" type="button">Сохранить</button>`);
-      $('vdMSave').onclick = () => { t.markers.push({ id: 'm' + Date.now(), code, time: sec, title: $('vdMTitle').value.trim() || `Cue ${code}`, note: $('vdMNote').value.trim(), color }); t.markers.sort((a, b) => a.time - b.time); save(); side(); pins(); closeM(); };
-    };
+      modal(
+        mh(`Закладка ${fmt(sec)}`) +
+        `<input class="mi" id="vdMTitle" value="Cue ${code}" placeholder="Название">` +
+        `<input class="mi" id="vdMNote" placeholder="Комментарий">` +
+        `<div style="display:flex;gap:.5rem"><button class="sc" type="button" onclick="closeM()" style="flex:1">Отмена</button><button class="pb" id="vdMSave" type="button" style="flex:1">Сохранить</button></div>`
+      );
+      $('vdMSave').onclick = () => {
+        t.markers = t.markers || [];
+        t.markers.push({ id: 'm' + Date.now(), code, time: sec, title: $('vdMTitle').value.trim() || `Cue ${code}`, note: $('vdMNote').value.trim(), color });
+        t.markers.sort((a, b) => a.time - b.time);
+        save(); setSub('markers'); pins(); closeM(); toast('Маркер сохранён');
+      };
+    }
 
-    $('btn').onclick = () => {
+    function openAddNoteModal() {
       const t = T(); if (!t) return;
       const sec = Math.floor(au.currentTime || 0);
-      modal(mh(`Заметка ${fmt(sec)}`) + `<textarea class="mi" id="vdNText" rows="4" placeholder="Идея для микса..."></textarea><button class="pb" id="vdNSave" type="button">Сохранить</button>`);
-      $('vdNSave').onclick = () => { const text = $('vdNText').value.trim(); if (!text) return; t.notes.push({ id: 'n' + Date.now(), time: sec, text }); save(); setSub('notes'); closeM(); };
-    };
+      modal(
+        mh(`Заметка ${fmt(sec)}`) +
+        `<textarea class="mi" id="vdNText" rows="4" placeholder="Идея для микса..."></textarea>` +
+        `<div style="display:flex;gap:.5rem"><button class="sc" type="button" onclick="closeM()" style="flex:1">Отмена</button><button class="pb" id="vdNSave" type="button" style="flex:1">Сохранить</button></div>`
+      );
+      $('vdNSave').onclick = () => {
+        const text = $('vdNText').value.trim(); if (!text) return;
+        t.notes = t.notes || [];
+        t.notes.push({ id: 'n' + Date.now(), time: sec, text });
+        save(); setSub('notes'); closeM(); toast('Заметка сохранена');
+      };
+    }
 
-    $('ban').onclick = async () => {
+    async function openAddAudioNoteModal() {
       const t = T(); if (!t) return;
       const sec = Math.floor(au.currentTime || 0);
       try {
         const st = await navigator.mediaDevices.getUserMedia({ audio: true }), ch = [], mr = new MediaRecorder(st);
+        let cancelled = false;
         mr.ondataavailable = e => ch.push(e.data);
-        mr.onstop = () => { st.getTracks().forEach(x => x.stop()); const f = new FileReader(); f.onloadend = () => { t.audioNotes.push({ id: 'a' + Date.now(), time: sec, title: 'Голосовая ' + fmt(sec), url: f.result }); save(); setSub('audio'); closeM(); }; f.readAsDataURL(new Blob(ch)); };
+        mr.onstop = () => {
+          st.getTracks().forEach(x => x.stop());
+          if (cancelled) return;
+          const f = new FileReader();
+          f.onloadend = () => {
+            t.audioNotes = t.audioNotes || [];
+            t.audioNotes.push({ id: 'a' + Date.now(), time: sec, title: 'Голосовая ' + fmt(sec), url: f.result });
+            save(); setSub('audio'); closeM(); toast('Аудиозаметка сохранена');
+          };
+          f.readAsDataURL(new Blob(ch));
+        };
         mr.start();
-        modal(mh('Идёт запись') + '<button class="pb" id="sr" type="button"><i data-i="stop"></i><span>Стоп и сохранить</span></button>');
+        modal(
+          mh('Идёт запись') +
+          `<div style="display:flex;gap:.5rem"><button class="sc" id="cr" type="button" style="flex:1">Отмена</button><button class="pb" id="sr" type="button" style="flex:1"><i data-i="stop"></i><span>Сохранить</span></button></div>`
+        );
+        $('cr').onclick = () => { cancelled = true; mr.stop(); closeM(); };
         $('sr').onclick = () => mr.stop();
       } catch { toast('Микрофон недоступен'); }
+    }
+
+    function openLyricsEditorModal() {
+      const t = T(); if (!t) return;
+      modal(
+        mh('Текст песни') +
+        `<textarea class="mi" id="lx" rows="8" placeholder="Вставьте текст...">${esc(t.lyrics || '')}</textarea>` +
+        `<input class="mi" id="lu2" value="${esc(t.lyricsUrl || '')}" placeholder="Ссылка на текст (https://...)">` +
+        `<div style="display:flex;gap:.5rem"><button class="sc" type="button" onclick="closeM()" style="flex:1">Отмена</button><button class="pb" id="ls2" type="button" style="flex:1">Сохранить</button></div>`
+      );
+      $('ls2').onclick = () => {
+        t.lyrics = $('lx').value;
+        let u = $('lu2').value.trim();
+        if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+        t.lyricsUrl = u;
+        save(); info(); closeM(); toast('Текст сохранён');
+      };
+    }
+
+    $('bam').onclick = openAddMarkerModal;
+    $('btn').onclick = openAddNoteModal;
+    $('ban').onclick = openAddAudioNoteModal;
+    $('lyricsAddBtn').onclick = openLyricsEditorModal;
+
+    $('subAddBtn').onclick = () => {
+      if (sub === 'markers') openAddMarkerModal();
+      else if (sub === 'notes') openAddNoteModal();
+      else openAddAudioNoteModal();
     };
 
-    function setSub(s) { sub = s; document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s == s)); side(); }
+    function setSub(s) {
+      sub = s;
+      document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s == s));
+      const labels = { markers: '+ Маркер', notes: '+ Заметка', audio: '+ Аудио' };
+      if ($('subAddBtn')) $('subAddBtn').textContent = labels[s] || '+ Добавить';
+      side();
+    }
     document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setSub(b.dataset.s));
 
     function side() {
@@ -857,9 +914,14 @@
     document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { nt = b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x == b)); info(); });
     function info() {
       const t = T(), B = $('ic'); if (!t) return;
+      if ($('lyricsAddBtn')) $('lyricsAddBtn').style.display = nt === 'lyrics' ? 'inline-flex' : 'none';
       if (nt == 'about') B.innerHTML = `<div class="ab"><div class="art" style="${t.coverUrl ? `background-image:url('${esc(t.coverUrl)}')` : ''}"></div><div><b>${esc(t.title)}</b><div style="color:var(--s);margin:.3rem 0">${esc(t.artist)}</div><p>${esc(t.about || '')}</p></div></div>`;
       else if (nt == 'credits') B.innerHTML = `<pre>${esc(t.credits || 'Нет данных')}</pre>`;
-      else B.innerHTML = `<pre>${esc(t.lyrics || 'Текст не загружен.')}</pre>`;
+      else B.innerHTML = `<pre>${esc(t.lyrics || 'Текст не загружен.')}</pre><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><button class="sc" id="lu" type="button">Загрузить .txt</button>${t.lyricsUrl ? `<a class="sc" style="color:var(--cy);text-decoration:none" href="${esc(t.lyricsUrl)}" target="_blank" rel="noopener">Открыть на сайте</a>` : ''}<input type="file" id="lf" accept=".txt,.lrc,text/plain" hidden></div>`;
+      if (nt == 'lyrics' && $('lu')) {
+        $('lu').onclick = () => $('lf').click();
+        $('lf').onchange = async e => { const f = e.target.files[0]; if (!f) return; t.lyrics = await f.text(); save(); info(); toast('Текст загружен'); };
+      }
     }
     function more() { const t = T(); if (!t) return; const k = KEYS[t.keyIndex || 0]; $('mi').innerHTML = [['Label', t.label], ['Genre', t.genre], ['BPM', (+t.bpm).toFixed(1)], ['Key', `${k[0]} (${k[1]})`]].map(([a, b]) => `<span>${a}</span><b>${esc(b || '—')}</b>`).join(''); }
 
@@ -874,7 +936,7 @@
       $('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button class="st ${n <= t.rating ? 'on' : ''}" type="button" data-n="${n}">★</button>`).join('');
       $('stars').querySelectorAll('.st').forEach(b => b.onclick = () => { t.rating = +b.dataset.n; save(); render(); });
       $('bd').textContent = (+t.bpm).toFixed(1); $('bsl').value = t.bpm;
-      keyUI(); likeUI(); side(); info(); more(); pins(); draw(); requestAnimationFrame(updateTitleMarquee);
+      keyUI(); likeUI(); setSub(sub); info(); more(); pins(); draw(); requestAnimationFrame(updateTitleMarquee);
     }
 
     async function load(i, auto) {
